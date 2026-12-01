@@ -60,9 +60,15 @@ class Speaker {
     return this.chain;
   }
 
+  /** Resolves once Milo has said everything it was going to say. */
+  async whenQuiet(): Promise<void> {
+    while (this.pending > 0) await this.chain;
+  }
+
   /** Stop talking now, and forget anything waiting to be said. */
   stop(): void {
     this.generation += 1;
+    const wasSpeaking = this.speaking;
     try {
       this.current?.stop();
     } catch {
@@ -70,6 +76,7 @@ class Speaker {
     }
     this.current = null;
     window.speechSynthesis?.cancel();
+    if (wasSpeaking) void fetch("/api/voice/stop", { method: "POST" }).catch(() => {}); // don't make the rest
     this.set(false);
   }
 
@@ -81,7 +88,8 @@ class Speaker {
       const res = await fetch("/api/voice/prepare", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
+        // The backend starts making every sentence straight away, so each is ready before the last one ends.
+        body: JSON.stringify({ text, voice: options.voice, speed: options.speed }),
       });
       pieces = res.ok ? (await res.json()).pieces : [text];
     } catch {

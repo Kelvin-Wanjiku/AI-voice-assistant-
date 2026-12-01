@@ -65,7 +65,7 @@ def get_forecast(latitude: float, longitude: float) -> dict:
         "latitude": round(latitude, 3),
         "longitude": round(longitude, 3),
         "current": "temperature_2m,apparent_temperature,weather_code,wind_speed_10m,precipitation",
-        "hourly": "temperature_2m,precipitation_probability,weather_code",
+        "hourly": "temperature_2m,precipitation_probability,weather_code,wind_speed_10m",
         "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset",
         "timezone": "auto",
         "forecast_days": 3,
@@ -138,3 +138,56 @@ def summary_for_milo(place: Place) -> str:
             + "."
         )
     return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- for weather warnings (Phase 8)
+ICY_CODES = {48, 56, 57, 66, 67}
+SNOW_CODES = {71, 73, 75, 77, 85, 86}
+STORM_CODES = {95, 96, 99}
+HEAVY_RAIN_CODES = {65, 82}
+
+
+def weather_at(place: Place, when: datetime) -> dict | None:
+    """The forecast for one hour (local time), or None if it isn't in the forecast."""
+    data = get_forecast(place.latitude, place.longitude)
+    hourly = data.get("hourly", {})
+    stamp = when.strftime("%Y-%m-%dT%H:00")
+    times = hourly.get("time", [])
+    if stamp not in times:
+        return None
+    i = times.index(stamp)
+
+    def value(name):
+        values = hourly.get(name) or []
+        return values[i] if i < len(values) else None
+
+    return {
+        "temperature": value("temperature_2m"),
+        "rain_chance": value("precipitation_probability"),
+        "code": value("weather_code"),
+        "wind": value("wind_speed_10m"),
+        "description": describe(value("weather_code")),
+    }
+
+
+def concerns(w: dict) -> list[str]:
+    """What's worth a friendly warning before going out, in plain words. Empty if the weather's fine."""
+    found = []
+    code = w.get("code")
+    code = int(code) if isinstance(code, (int, float)) else -1
+    temp, rain, wind = w.get("temperature"), w.get("rain_chance"), w.get("wind")
+    if code in ICY_CODES or (temp is not None and temp <= 0 and ((rain or 0) >= 30 or code in SNOW_CODES)):
+        found.append("icy paths likely")
+    elif temp is not None and temp <= -5:
+        found.append(f"very cold ({round(temp)}°C)")
+    if code in SNOW_CODES:
+        found.append(describe(code))
+    if code in STORM_CODES:
+        found.append("thunderstorms")
+    elif code in HEAVY_RAIN_CODES or (rain is not None and rain >= 60 and code not in SNOW_CODES):
+        found.append(f"rain likely ({rain}% chance)" if rain is not None else "rain likely")
+    if wind is not None and wind >= 40:
+        found.append(f"strong wind ({round(wind)} km/h)")
+    if temp is not None and temp >= 28:
+        found.append(f"very hot ({round(temp)}°C)")
+    return found

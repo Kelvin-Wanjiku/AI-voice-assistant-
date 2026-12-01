@@ -40,6 +40,7 @@ interface MiloData {
   thinking: boolean;
   chatError: string | null;
   sendMessage: (text: string) => void;
+  addMiloMessage: (text: string, kind: string) => void; // Milo speaking up by itself
   retryLastMessage: () => void;
   undoChatMemory: (messageId: string, memoryId: string) => Promise<void>;
 }
@@ -272,6 +273,10 @@ export function MiloDataProvider({ children }: { children: ReactNode }) {
     void requestReply();
   };
 
+  const addMiloMessage = (text: string, kind: string) => {
+    setConversation([...messagesRef.current, { id: newId(), role: "assistant", content: text, spokeUp: kind }]);
+  };
+
   /** After an error, the person's message is still the last one, so just ask again. */
   const retryLastMessage = () => {
     if (thinking) return;
@@ -321,6 +326,7 @@ export function MiloDataProvider({ children }: { children: ReactNode }) {
         thinking,
         chatError,
         sendMessage,
+        addMiloMessage,
         retryLastMessage,
         undoChatMemory,
       }}

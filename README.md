@@ -31,6 +31,8 @@ milo/
 - Phase 6: planner and reminders. My day is real; Milo adds and changes plans in conversation; reminders pop up. Done.
 - Phase 7: voice. Talk to Milo with one big button; Milo answers out loud in a natural voice,
   listens for your reply, and says reminders out loud. Done.
+- Phase 8: Milo starts conversations by itself, when you allow it: a morning check-in, follow-ups
+  ("How's your back today?"), weather warnings before you go out, an evening chat, and a chat after a quiet spell. Done.
 
 ## Milo's brain (Phase 3)
 
@@ -117,6 +119,24 @@ Milo is a voice assistant first: most people will only talk and listen.
   spoken too; answer a reminder with "okay", "later" or "done" (for plans with no time: "yes" to get a suggestion).
 - Browsers only allow sound after a click, so Milo opens with a "Start Milo" button.
 - Privacy: the recording is sent to Groq to be turned into words. Check Groq's data policy before real users.
+
+## Milo starting conversations (Phase 8)
+
+- `backend/app/proactive.py` decides, every minute while Milo is open and quiet, whether there's something to say:
+  1. a weather warning, 30 minutes to 3 hours before an outing (a plan with a place, or a word like walk, match,
+     doctor), if the forecast says ice, snow, heavy rain, storms, strong wind or great heat;
+  2. the morning check-in (default 09:00): greeting, how did you sleep, the weather, today's plans, a good time for
+     plans with no time, and one headline you'd like. If Milo is opened later, it can still happen for 4 hours;
+  3. a follow-up: the memory keeper notes things a friend would ask about later ("my back hurts" -> ask tomorrow);
+  4. the evening chat (default 19:00): how was the day, and what's on tomorrow;
+  5. after a long quiet spell (default 3 hours), a gentle offer of a chat with one idea that suits you.
+- Each happens at most once a day (follow-ups once each; quiet-time chats at most twice), with at least
+  20 minutes between things Milo brings up.
+- **You decide when:** About me, "When Milo starts a chat": any time, only between two times (default 08:00 to 21:00),
+  or only when you talk first. Or just tell Milo ("don't start chatting after 8"). Reminders for plans still come.
+- A soft chime first, so Milo doesn't startle anyone, then Milo speaks and listens for your answer.
+  With Milo's voice off, it shows as a "Milo says" card instead.
+- About me also lists what Milo plans to ask about later, with "Don't ask".
 
 ## Rules for this project
 

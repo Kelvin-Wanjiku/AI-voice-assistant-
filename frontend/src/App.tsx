@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import NavBar from "./components/NavBar";
+import MiloSays from "./components/MiloSays";
 import ReminderBanner from "./components/ReminderBanner";
 import StartMilo from "./components/StartMilo";
 import TalkButton from "./components/TalkButton";
@@ -35,6 +36,7 @@ export default function App() {
     <div className="app">
       <NavBar />
       <ReminderBanner />
+      <MiloSays />
       <main className="screen">
         <Routes>
           <Route path="/" element={<HomeScreen />} />

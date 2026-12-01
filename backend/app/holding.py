@@ -13,6 +13,7 @@ LINES = {
     "remove_plan": ["Let me take that off for you.", "One moment."],
     "mark_done": ["Let me tick that off.", "One moment."],
     "set_default_reminder": ["Let me change that for you.", "One moment, I'll sort that out."],
+    "set_chat_times": ["Let me change that for you.", "One moment, I'll sort that out."],
     "web_search": ["Let me find that out for you.", "Good question, let me look that up.", "Give me a second, I'll find out."],
 }
 SEVERAL = ["Give me a second, I'll find out.", "Let me look into that for you."]

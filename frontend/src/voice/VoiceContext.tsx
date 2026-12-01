@@ -8,6 +8,8 @@ import { useMilo } from "../data/MiloDataContext";
 import { canListen, listen, useBrowserListening, waitForInterruption, type Heard } from "./listener";
 import { speaker } from "./speaker";
 import { wantsQuiet } from "./understand";
+import { chime } from "../utils/chime";
+import * as api from "../api";
 
 export type Phase = "idle" | "listening" | "hearing" | "understanding" | "thinking" | "speaking";
 
@@ -43,6 +45,7 @@ const DEFAULTS: VoiceSettings = {
 
 const FIRST_WAIT_MS = 9000; // after pressing the button: time to start speaking
 const FOLLOW_UP_WAIT_MS = 7000; // after Milo answers: time to reply before Milo stops listening
+const CHECK_EVERY_MS = 60_000; // how often Milo checks whether there's something to bring up
 
 type AnswerHandler = (heard: string) => boolean;
 
@@ -62,12 +65,16 @@ interface VoiceData {
   announce: (text: string, onAnswer: AnswerHandler) => Promise<boolean>;
   saveSettings: (change: Partial<VoiceSettings>) => Promise<string | null>;
   preview: (voice: string, speed?: number) => void;
+  unheard: string; // something Milo said by itself while its voice was off
+  dismissUnheard: () => void;
 }
 
 const VoiceContext = createContext<VoiceData | null>(null);
 
 export function VoiceProvider({ children }: { children: ReactNode }) {
-  const { messages, thinking, chatError, sendMessage, profile } = useMilo();
+  const { messages, thinking, chatError, sendMessage, profile, addMiloMessage } = useMilo();
+  const [unheard, setUnheard] = useState(""); // something Milo said by itself while its voice is off: shown instead
+  const lastActivity = useRef(Date.now());
   const [started, setStarted] = useState(false);
   const [listenPhase, setListenPhase] = useState<"idle" | "listening" | "hearing" | "understanding">("idle");
   const [speaking, setSpeaking] = useState(false);
@@ -188,7 +195,11 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     spokenUpTo.current = messages.length;
     for (const m of fresh) {
       if (m.role !== "assistant") continue;
-      const spoken = settingsRef.current.voice_on && speaker.unlocked ? say(m.content) : Promise.resolve();
+      const canSpeak = settingsRef.current.voice_on && speaker.unlocked;
+      // When Milo starts talking by itself, a soft chime first, so it doesn't startle anyone.
+      const spoken = !canSpeak ? Promise.resolve() : m.spokeUp && m.spokeUp !== "greeting" ? chime().then(() => say(m.content)) : say(m.content);
+      if (m.spokeUp && canSpeak) voiceTurn.current = true; // listen for their answer afterwards
+      if (m.spokeUp && !canSpeak) setUnheard(m.content);
       if (!m.holding && voiceTurn.current) {
         voiceTurn.current = false;
         void spoken.then(() => {
@@ -252,7 +263,8 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     async (text: string, onAnswer: AnswerHandler) => {
       if (!settingsRef.current.voice_on || !speaker.unlocked || busy.current || speaker.speaking || thinking) return false;
       await say(text);
-      if (speaker.speaking || busy.current) return true;
+      await speaker.whenQuiet(); // something else may have been said straight after (the greeting, say)
+      if (busy.current) return true;
       answerHandler.current = onAnswer;
       void startListening(FOLLOW_UP_WAIT_MS, true);
       return true;
@@ -274,6 +286,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
   const start = useCallback(() => {
     speaker.unlock();
     setStarted(true);
+    lastActivity.current = Date.now();
     const today = new Date().toDateString();
     let greetedToday = false;
     try {
@@ -283,12 +296,52 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       // private window: greet anyway
     }
     const name = profile.name ? `, ${profile.name}` : "";
-    void say(
-      greetedToday
-        ? `Hello again${name}.`
-        : `Hello${name}! I'm here whenever you'd like a chat. Just press the big button and talk to me.`,
-    );
-  }, [profile.name, say]);
+    const greet = () =>
+      void say(
+        greetedToday
+          ? `Hello again${name}.`
+          : `Hello${name}! I'm here whenever you'd like a chat. Just press the big button and talk to me.`,
+      );
+    // If it's time for the morning check-in (or something else Milo wanted to say), that's the greeting.
+    api
+      .whatToSay(0)
+      .then((found) => (found.kind ? addMiloMessage(found.text, "greeting") : greet()))
+      .catch(greet);
+  }, [profile.name, say, addMiloMessage]);
+
+  // ---------------------------------------------------------------- Milo speaking up by itself
+  // Notice when the person is around (any click, key or message), so Milo knows how long it's been quiet.
+  useEffect(() => {
+    const active = () => (lastActivity.current = Date.now());
+    window.addEventListener("pointerdown", active);
+    window.addEventListener("keydown", active);
+    return () => {
+      window.removeEventListener("pointerdown", active);
+      window.removeEventListener("keydown", active);
+    };
+  }, []);
+  useEffect(() => {
+    if (messages[messages.length - 1]?.role === "user") lastActivity.current = Date.now();
+  }, [messages]);
+
+  const quiet = !busy.current && !speaker.speaking && !thinking;
+  const quietRef = useRef(quiet);
+  quietRef.current = quiet && listenPhase === "idle";
+  useEffect(() => {
+    if (!started) return;
+    const check = async () => {
+      // Not while talking, listening or thinking, and not over a reminder that's showing.
+      if (!quietRef.current || document.querySelector(".reminder") || document.hidden) return;
+      try {
+        const found = await api.whatToSay((Date.now() - lastActivity.current) / 60000);
+        if (found.kind && quietRef.current) addMiloMessage(found.text, found.kind);
+      } catch {
+        // backend not running: try again next time
+      }
+    };
+    const timer = window.setInterval(() => void check(), CHECK_EVERY_MS);
+    return () => window.clearInterval(timer);
+  }, [started, addMiloMessage]);
 
   const phase: Phase =
     listenPhase !== "idle" ? listenPhase : thinking ? "thinking" : speaking ? "speaking" : "idle";
@@ -311,6 +364,8 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
         announce,
         saveSettings,
         preview,
+        unheard,
+        dismissUnheard: () => setUnheard(""),
       }}
     >
       {children}

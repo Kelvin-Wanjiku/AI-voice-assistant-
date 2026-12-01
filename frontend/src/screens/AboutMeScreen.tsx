@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import InitiativePanel from "../components/InitiativePanel";
 import VoicePanel from "../components/VoicePanel";
 import { Link } from "react-router-dom";
 import AppStatus from "../components/AppStatus";
@@ -17,7 +18,6 @@ export default function AboutMeScreen() {
     saveName,
     saveTown,
     saveDefaultReminder,
-    saveMorningTime,
     setMemoryEnabled,
     addMemory,
     forgetMemory,
@@ -63,14 +63,6 @@ export default function AboutMeScreen() {
         : { text: `Saved.${plansUpdated ? ` ${plansUpdated} of your plans changed to match.` : ""}`, bad: false },
     );
   };
-
-  // ----- Morning reminder for plans with no time -----
-  const [morningMessage, setMorningMessage] = useState<{ text: string; bad: boolean } | null>(null);
-  const onMorningChange = async (value: string) => {
-    const error = await saveMorningTime(value === "off" ? null : value);
-    setMorningMessage(error ? { text: error, bad: true } : { text: "Saved.", bad: false });
-  };
-  const morningChoices = ["07:00", "08:00", "09:00", "10:00", "11:00"];
 
   // ----- Remembering on/off -----
   const [switchError, setSwitchError] = useState("");
@@ -211,25 +203,8 @@ export default function AboutMeScreen() {
         )}
       </div>
 
-      {/* ----- Morning reminder ----- */}
-      <div className="panel name-form">
-        <label htmlFor="morning-time" className="panel__title">Plans with no time</label>
-        <select id="morning-time" value={profile.morningTime ?? "off"} onChange={(e) => void onMorningChange(e.target.value)}>
-          {morningChoices.map((t) => (
-            <option key={t} value={t}>Remind me at {t}</option>
-          ))}
-          {profile.morningTime && !morningChoices.includes(profile.morningTime) && (
-            <option value={profile.morningTime}>Remind me at {profile.morningTime}</option>
-          )}
-          <option value="off">Don't remind me</option>
-        </select>
-        <p className="panel__note">That morning, Milo lists the day's plans that have no time yet, and can suggest a good time for them.</p>
-        {morningMessage && (
-          <p className={`form-message ${morningMessage.bad ? "form-message--bad" : ""}`} role={morningMessage.bad ? "alert" : "status"}>
-            {morningMessage.text}
-          </p>
-        )}
-      </div>
+      {/* ----- When Milo starts a chat (includes the morning time) ----- */}
+      <InitiativePanel />
 
       {/* ----- Remembering on/off ----- */}
       <div className="panel">

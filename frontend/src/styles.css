@@ -1205,3 +1205,102 @@ select:focus-visible {
   0%, 100% { opacity: 0.45; }
   50% { opacity: 1; }
 }
+
+/* ============ Milo starting a chat (Phase 8) ============ */
+.choice-list {
+  border: 0;
+  margin: 0.5rem 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.65rem 0.8rem;
+  cursor: pointer;
+}
+
+.choice--on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.choice input {
+  width: 1.5rem;
+  height: 1.5rem;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+
+.choice > span {
+  display: flex;
+  flex-direction: column;
+}
+
+.choice__about {
+  font-size: 0.95rem;
+  color: var(--ink-soft);
+}
+
+.initiative {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.initiative h2 {
+  margin: 0;
+}
+
+.initiative__times {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding: 0 0.5rem 0.25rem 2.8rem;
+}
+
+.initiative__times label {
+  font-weight: 700;
+}
+
+.follow-ups ul {
+  list-style: none;
+  margin: 0.3rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.follow-ups li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.follow-ups__when {
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+}
+
+.milo-says__text {
+  font-size: 1.2rem;
+  margin: 0.25rem 0 0.75rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

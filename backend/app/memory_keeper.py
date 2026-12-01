@@ -8,10 +8,12 @@ import json
 import logging
 import re
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 
 from sqlalchemy.orm import Session
 
 from app import memory_store as store
+from app import planner
 from app.llm import complete
 from app.schemas import MemoryChanges, MemoryOut
 
@@ -52,10 +54,17 @@ for example "Has a farm and enjoys working on it".
 Use exactly one of these categories: {", ".join(store.CATEGORIES)}.
 If the person tells you their name, put it in "name".
 
+Things to ask about later ("follow_ups"): a caring friend would ask later about some things the person mentions, \
+even passing ones: feeling unwell or in pain ("my back hurts", "I slept badly"), something they're worried or \
+excited about, an appointment or visit (ask the day after), family news, a job they were going to do. \
+Add at most one, with a short subject ("about"), the question to ask in Milo's words, and the day to ask \
+("ask_on", YYYY-MM-DD, usually tomorrow, or the day after the event). Most messages need none. \
+Never for small talk, and not if the same subject was just asked about.
+
 Answer with JSON only, no other text, in exactly this shape:
 {{"add": [{{"category": "...", "text": "..."}}], "update": [{{"id": "...", "text": "...", "category": "..."}}], \
-"remove": ["id"], "name": null}}
-When nothing should change, answer: {{"add": [], "update": [], "remove": [], "name": null}}
+"remove": ["id"], "name": null, "follow_ups": [{{"about": "...", "question": "...", "ask_on": "YYYY-MM-DD"}}]}}
+When nothing should change, answer: {{"add": [], "update": [], "remove": [], "name": null, "follow_ups": []}}
 """
 
 
@@ -67,6 +76,7 @@ class Plan:
     update: list[dict] = field(default_factory=list)
     remove: list[str] = field(default_factory=list)
     name: str | None = None
+    follow_ups: list[dict] = field(default_factory=list)
 
 
 def parse_plan(raw: str) -> Plan:
@@ -92,6 +102,7 @@ def parse_plan(raw: str) -> Plan:
         update=dicts(data.get("update")),
         remove=[str(x) for x in remove if isinstance(x, (str, int))] if isinstance(remove, list) else [],
         name=name.strip() if isinstance(name, str) and name.strip() else None,
+        follow_ups=dicts(data.get("follow_ups")),
     )
 
 
@@ -100,7 +111,8 @@ def propose_changes(conversation: list[dict], memories: list[tuple[str, str, str
     known = "\n".join(f"- id={mid} [{cat}] {text}" for mid, cat, text in memories) or "(nothing yet)"
     recent = conversation[-CONTEXT_MESSAGES:]
     transcript = "\n".join(f"{'Person' if m['role'] == 'user' else 'Milo'}: {m['content']}" for m in recent)
-    prompt = f"Current memory list:\n{known}\n\nConversation (the last 'Person' line is the latest message):\n{transcript}"
+    today = planner.now().date()
+    prompt = f"Today is {today.strftime('%A')} {today.isoformat()}.\n\nCurrent memory list:\n{known}\n\nConversation (the last 'Person' line is the latest message):\n{transcript}"
     try:
         raw = complete(KEEPER_INSTRUCTIONS, [{"role": "user", "content": prompt}], max_tokens=1024)
     except Exception as exc:  # noqa: BLE001 - a memory failure must never break the chat
@@ -137,6 +149,18 @@ def apply_plan(db: Session, plan: Plan, memory_enabled: bool) -> MemoryChanges:
         added = store.add_memory(db, str(item.get("category", "")), str(item.get("text", "")), source="chat")
         if added:
             changes.added.append(MemoryOut.model_validate(added))
+
+    # Things to ask about later (Phase 8). Like memories, only kept when memory is on.
+    from app import proactive  # here, to avoid a circular import
+
+    today = planner.now().date()
+    for item in plan.follow_ups[:1]:
+        try:
+            ask_on = date.fromisoformat(str(item.get("ask_on", "")))
+        except ValueError:
+            ask_on = today + timedelta(days=1)
+        ask_on = min(max(ask_on, today), today + timedelta(days=14))
+        proactive.add_follow_up(db, str(item.get("about", "")), str(item.get("question", "")), ask_on)
 
     if plan.name:
         name = " ".join(plan.name.split())[:60]

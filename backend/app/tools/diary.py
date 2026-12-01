@@ -114,3 +114,28 @@ def set_default_reminder(args: dict) -> tuple[str, str]:
     text = f"Default reminder is now: {setting}. "
     text += f"{changed} existing plan(s) changed to match." if update_existing else "Existing plans were left as they were."
     return f"Default reminder: {setting}", text
+
+
+def set_chat_times(args: dict) -> tuple[str, str]:
+    """When Milo may start a conversation by itself."""
+    from app import proactive
+
+    changes = {}
+    if args.get("when"):
+        changes["initiative"] = args["when"]
+    if args.get("start"):
+        changes["initiative_from"] = args["start"]
+    if args.get("end"):
+        changes["initiative_until"] = args["end"]
+    for arg, key in (("morning_checkin", "morning_time"), ("evening_chat", "evening_time")):
+        if args.get(arg):
+            changes[key] = None if str(args[arg]).lower() in ("off", "none", "no") else args[arg]
+    for key in ("quiet_chat_hours", "weather_warnings", "follow_ups"):
+        if args.get(key) is not None:
+            changes[key] = args[key]
+    with get_session_factory()() as db:
+        try:
+            settings = proactive.change_settings(db, **changes)
+        except (proactive.SettingProblem, ValueError) as exc:
+            raise PlanProblem(str(exc)) from exc
+    return "Changed when Milo starts a chat", "Saved. Now: " + proactive.describe_settings(settings)

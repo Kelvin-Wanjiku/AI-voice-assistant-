@@ -9,6 +9,7 @@ import { useNavigate } from "react-router-dom";
 import * as api from "../api";
 import { useMilo } from "../data/MiloDataContext";
 import type { Reminder } from "../types";
+import { chime } from "../utils/chime";
 import { displayTime } from "../utils/time";
 import { reminderAnswer } from "../voice/understand";
 import { useVoice } from "../voice/VoiceContext";
@@ -28,30 +29,6 @@ function listText(items: string[]): string {
 }
 
 const keyOf = (r: Reminder) => `${r.plan_id}|${r.date}|${r.time ?? "morning"}`;
-
-/** A soft two-note chime, made in the browser (no sound file needed). */
-function chime() {
-  try {
-    const AudioCtx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new AudioCtx();
-    [660, 880].forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.frequency.value = freq;
-      osc.type = "sine";
-      const start = ctx.currentTime + i * 0.35;
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(0.25, start + 0.05);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.6);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(start);
-      osc.stop(start + 0.65);
-    });
-    setTimeout(() => void ctx.close(), 1500);
-  } catch {
-    // Some browsers block sound until the page has been clicked; the reminder still shows.
-  }
-}
 
 export default function ReminderBanner() {
   const { plansVersion, plansChanged, sendMessage, profile } = useMilo();

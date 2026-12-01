@@ -7,6 +7,7 @@ If they're missing, the app falls back to the browser's own voice and About me s
 import io
 import logging
 import threading
+import time
 from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
@@ -51,6 +52,14 @@ class Speaker:
         self._loading = threading.Lock()
         self._speaking = threading.Lock()  # the engine makes one sentence at a time
         self._cache: OrderedDict[tuple, bytes] = OrderedDict()
+        self._in_progress: dict[tuple, threading.Event] = {}
+        self._guard = threading.Lock()
+        # Sentences to make ahead of time, in order, so the next one is ready before the last one finishes.
+        self._ahead: list[tuple] = []
+        self._ahead_ready = threading.Condition(self._guard)
+        self._worker: threading.Thread | None = None
+        # How long making speech takes compared with saying it, measured on this computer as Milo talks.
+        self.making_speed = 0.65
 
     # ---------------------------------------------------------------- loading
     def folder(self) -> Path:
@@ -97,25 +106,73 @@ class Speaker:
             log.warning("Voice warm-up failed: %s", exc)
 
     # ---------------------------------------------------------------- speaking
-    def say(self, text: str, voice: str = DEFAULT_VOICE, speed: float = DEFAULT_SPEED) -> bytes | None:
-        """One piece of speakable text as a WAV file. None if the voice isn't available."""
+    def _key(self, text: str, voice: str, speed: float) -> tuple:
         voice = voice if voice in VOICE_IDS else DEFAULT_VOICE
         speed = round(min(max(speed, SPEEDS[0]), SPEEDS[1]), 2)
-        key = (text, voice, speed)
-        if key in self._cache:
-            self._cache.move_to_end(key)
-            return self._cache[key]
-        engine = self.load()
-        if engine is None:
-            return None
-        lang = next(v["lang"] for v in VOICES if v["id"] == voice)
-        with self._speaking:
-            samples, rate = engine.create(text, voice=voice, speed=speed, lang=lang)
-        wav = _to_wav(samples, rate)
-        self._cache[key] = wav
-        if len(self._cache) > CACHE_SIZE:
-            self._cache.popitem(last=False)
-        return wav
+        return (text, voice, speed)
+
+    def say(self, text: str, voice: str = DEFAULT_VOICE, speed: float = DEFAULT_SPEED) -> bytes | None:
+        """One piece of speakable text as a WAV file. None if the voice isn't available."""
+        key = self._key(text, voice, speed)
+        while True:
+            with self._guard:
+                if key in self._cache:
+                    self._cache.move_to_end(key)
+                    return self._cache[key]
+                waiting = self._in_progress.get(key)
+                if waiting is None:
+                    mine = self._in_progress[key] = threading.Event()
+                    break
+            waiting.wait(30)  # someone else is already making this one: use theirs
+        try:
+            engine = self.load()
+            if engine is None:
+                return None
+            lang = next(v["lang"] for v in VOICES if v["id"] == key[1])
+            with self._speaking:
+                started = time.monotonic()
+                samples, rate = engine.create(key[0], voice=key[1], speed=key[2], lang=lang)
+                took = time.monotonic() - started
+            seconds = len(samples) / rate if rate else 0
+            if seconds > 0.8:  # learn this computer's speed (slowly, so one odd sentence doesn't matter)
+                self.making_speed = min(1.5, max(0.1, 0.7 * self.making_speed + 0.3 * took / seconds))
+            wav = _to_wav(samples, rate)
+            with self._guard:
+                self._cache[key] = wav
+                if len(self._cache) > CACHE_SIZE:
+                    self._cache.popitem(last=False)
+            return wav
+        finally:
+            with self._guard:
+                self._in_progress.pop(key, None)
+            mine.set()
+
+    def make_ahead(self, pieces: list[str], voice: str, speed: float) -> None:
+        """Start making these sentences now, in order, in the background. A newer reply replaces older waiting ones."""
+        if self.state().problem:
+            return
+        with self._guard:
+            self._ahead = [self._key(p, voice, speed) for p in pieces]
+            self._ahead_ready.notify()
+            if self._worker is None or not self._worker.is_alive():
+                self._worker = threading.Thread(target=self._work_ahead, daemon=True)
+                self._worker.start()
+
+    def forget_ahead(self) -> None:
+        """The person stopped Milo: don't make the rest."""
+        with self._guard:
+            self._ahead = []
+
+    def _work_ahead(self) -> None:
+        while True:
+            with self._guard:
+                while not self._ahead:
+                    self._ahead_ready.wait()
+                key = self._ahead.pop(0)
+            try:
+                self.say(*key)
+            except Exception as exc:
+                log.warning("Couldn't make a sentence ahead: %s", exc)
 
 
 def _to_wav(samples, rate: int) -> bytes:

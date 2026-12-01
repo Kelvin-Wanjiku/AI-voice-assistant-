@@ -10,7 +10,7 @@ from app.config import get_settings
 from app.db import init_db
 import threading
 
-from app.routes import chat, health, live, memories, plans, voice
+from app.routes import chat, health, live, memories, plans, proactive, voice
 from app.voice.speaker import speaker
 
 settings = get_settings()
@@ -29,7 +29,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title=f"{settings.app_name} API", version="0.7.0", lifespan=lifespan)
+app = FastAPI(title=f"{settings.app_name} API", version="0.8.0", lifespan=lifespan)
 
 @app.exception_handler(SQLAlchemyError)
 async def database_problem(_request: Request, exc: SQLAlchemyError):
@@ -54,3 +54,4 @@ app.include_router(memories.router, prefix="/api")
 app.include_router(live.router, prefix="/api")
 app.include_router(plans.router, prefix="/api")
 app.include_router(voice.router, prefix="/api")
+app.include_router(proactive.router, prefix="/api")

@@ -21,7 +21,7 @@ from openai import APIConnectionError, APIStatusError
 from sqlalchemy.orm import Session
 
 from app import memory_store as store
-from app import planner
+from app import planner, proactive
 from app.config import get_settings
 from app.db import get_db, get_session_factory
 from app.holding import holding_line, still_working_line
@@ -97,10 +97,14 @@ def start_turn(body: ChatRequest, db: Session) -> Turn:
     history = [m.model_dump() for m in body.messages][-MAX_HISTORY:]
 
     # The AI expects the conversation to start with the person, and to end with them too.
+    # When Milo spoke first (a morning check-in, say), what it said goes into its instructions instead,
+    # so it knows what the person is answering.
+    opened_with = []
     while history and history[0]["role"] != "user":
-        history.pop(0)
+        opened_with.append(history.pop(0)["content"])
     if not history or history[-1]["role"] != "user":
         raise HTTPException(status_code=422, detail="The conversation must end with a message from the user.")
+    history = _merge_same_speaker(history)
 
     # What Milo knows right now.
     profile = store.get_profile(db)
@@ -112,6 +116,11 @@ def start_turn(body: ChatRequest, db: Session) -> Turn:
         plans=planner.summary_for_milo(db),
         default_reminder=planner.default_reminder(db),
     )
+    system += "\n\nStarting chats yourself: " + proactive.describe_settings(proactive.read_settings(db)) + (
+        " If they want this changed, use set_chat_times."
+    )
+    if opened_with:
+        system += "\n\nYou started this conversation yourself by saying: \"" + " ".join(opened_with[-2:]) + "\""
     ctx = Context(
         town=profile.town or "",
         latitude=profile.latitude,
@@ -125,6 +134,17 @@ def start_turn(body: ChatRequest, db: Session) -> Turn:
         progress=progress,
         memory_enabled=profile.memory_enabled,
     )
+
+
+def _merge_same_speaker(history: list[dict]) -> list[dict]:
+    """Two messages in a row from the same side (Milo spoke up while the person was quiet) become one."""
+    merged: list[dict] = []
+    for m in history:
+        if merged and merged[-1]["role"] == m["role"]:
+            merged[-1] = {"role": m["role"], "content": merged[-1]["content"] + "\n" + m["content"]}
+        else:
+            merged.append(dict(m))
+    return merged
 
 
 def finish_turn(turn: Turn, db: Session) -> ChatResponse:

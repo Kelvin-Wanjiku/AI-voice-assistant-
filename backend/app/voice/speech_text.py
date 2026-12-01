@@ -350,26 +350,71 @@ def speakable(text: str) -> str:
 
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9'\"])")
 MAX_PIECE = 220
+FIRST_PIECE = 70  # characters: short, so Milo starts talking quickly
+# How long making a sentence takes compared with saying it. 0.6 is a slow laptop; most are faster.
+MAKING_SPEED = 0.65
 
 
-def sentences(text: str) -> list[str]:
-    """Speakable text split into pieces of a sentence or two, so the first can be spoken while the rest is made.
-    The first piece is kept short, so Milo starts talking quickly."""
+def _room_for_next(lengths: list[int], making_speed: float = MAKING_SPEED) -> int:
+    """How long the next piece may be, so it's made before the pieces before it have finished playing.
+    Pieces are made one after another, starting when the reply arrives; playing starts when the first is made."""
+    if not lengths:
+        return FIRST_PIECE
+    played = sum(lengths)  # what will have been said by then
+    made_before = making_speed * sum(lengths[1:])  # making time already used after the first was ready
+    return max(60, min(MAX_PIECE, int((played - made_before) / making_speed)))
+
+
+def _clauses(sentence: str) -> list[str]:
+    """A sentence in natural parts: split after commas, where a speaker pauses anyway."""
+    return [p for p in re.split(r"(?<=,)\s+", sentence) if p]
+
+
+def _cut(text: str, limit: int) -> tuple[str, str]:
+    """Split text at the last comma that fits the limit. Without one, keep the sentence whole (a short wait
+    sounds better than a sentence broken in the middle), unless it's very long."""
+    clauses = _clauses(text)
+    head = ""
+    for i, clause in enumerate(clauses):
+        candidate = f"{head} {clause}".strip()
+        if len(candidate) > limit and head:
+            return head, " ".join(clauses[i:])
+        head = candidate
+    if len(text) <= MAX_PIECE:
+        return text, ""
+    cut = text.rfind(" ", 30, MAX_PIECE)
+    if cut < 0:
+        return text, ""
+    return text[:cut], text[cut + 1:]
+
+
+def sentences(text: str, making_speed: float = MAKING_SPEED) -> list[str]:
+    """Speakable text split into pieces to say one after another. The first is short, so Milo starts talking
+    quickly; later ones get longer, as there's more time to make them while the earlier ones play.
+    Pieces break at full stops, or else at commas, so they still sound natural."""
     said = speakable(text)
     if not said:
         return []
-    parts = [p.strip() for p in SENTENCE_END.split(said) if p.strip()]
+    queue = [p.strip() for p in SENTENCE_END.split(said) if p.strip()]
     pieces: list[str] = []
-    for part in parts:
-        # Very long sentences: split at a comma so no single piece takes long to make.
-        while len(part) > MAX_PIECE:
-            cut = part.rfind(", ", 0, MAX_PIECE)
-            if cut < 40:
-                cut = part.rfind(" ", 0, MAX_PIECE)
-            pieces.append(part[:cut].rstrip(",") + ",")
-            part = part[cut + 1:].strip()
-        if pieces and len(pieces) > 1 and len(pieces[-1]) + len(part) < 120:
-            pieces[-1] += " " + part  # join short sentences (but never onto the first)
-        else:
-            pieces.append(part)
+    current = ""
+    while queue:
+        limit = _room_for_next([len(p) for p in pieces], making_speed)
+        nxt = queue[0]
+        joined = f"{current} {nxt}".strip()
+        if len(joined) <= limit:
+            current = joined
+            queue.pop(0)
+            continue
+        if current:
+            pieces.append(current)
+            current = ""
+            continue
+        head, rest = _cut(nxt, limit)  # one sentence longer than the room: say it in parts
+        pieces.append(head)
+        queue[0] = rest
+        if not rest:
+            queue.pop(0)
+    if current:
+        pieces.append(current)
     return pieces

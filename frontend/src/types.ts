@@ -87,6 +87,7 @@ export interface ChatMessage {
   notes?: MemoryNote[];
   lookups?: Lookup[];
   holding?: boolean; // "Let me check that for you": shown and spoken, but not sent back to the AI
+  spokeUp?: string; // Milo started this itself: "morning", "evening", "follow_up", "weather" or "quiet"
 }
 
 export interface Weather {
@@ -111,4 +112,23 @@ export interface MemoryChanges {
   updated: Memory[];
   removed: Memory[];
   name: string | null;
+}
+
+/** When Milo may start a conversation by itself, and about what (Phase 8). */
+export interface Initiative {
+  initiative: "anytime" | "between" | "off";
+  initiative_from: string;
+  initiative_until: string;
+  morning_time: string | null;
+  evening_time: string | null;
+  quiet_chat_hours: number;
+  weather_warnings: boolean;
+  follow_ups: boolean;
+}
+
+export interface FollowUp {
+  id: string;
+  about: string;
+  question: string;
+  ask_on: string;
 }

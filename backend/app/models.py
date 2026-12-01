@@ -45,6 +45,15 @@ class Profile(Base):
     keep_listening: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # listen again after answering
     talk_to_interrupt: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # talking stops Milo
 
+    # When Milo may start a conversation by itself (Phase 8). Empty = the default (see app/proactive.py).
+    initiative: Mapped[str | None] = mapped_column(String(10), nullable=True)  # "anytime", "between" or "off"
+    initiative_from: Mapped[str | None] = mapped_column(String(5), nullable=True)  # "HH:MM"
+    initiative_until: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    evening_time: Mapped[str | None] = mapped_column(String(5), nullable=True)  # "HH:MM" or "off"
+    quiet_chat_hours: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 0 = off
+    weather_warnings: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    follow_ups: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+
 
 class Memory(Base):
     """One thing Milo remembers, like "Has a farm and likes working on it"."""
@@ -92,3 +101,29 @@ class PlanDay(Base):
     done: Mapped[bool] = mapped_column(Boolean, default=False)
     reminded: Mapped[bool] = mapped_column(Boolean, default=False)
     snooze_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # local time
+
+
+class FollowUp(Base):
+    """Something to ask about later, like "How's your back today?" (Phase 8). Found by the memory keeper."""
+
+    __tablename__ = "follow_ups"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    about: Mapped[str] = mapped_column(String(120))  # e.g. "sore back"
+    question: Mapped[str] = mapped_column(String(200))  # e.g. "How's your back feeling today?"
+    ask_on: Mapped[date] = mapped_column(Date)
+    asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class SpokeUp(Base):
+    """Each time Milo started a conversation by itself, so it doesn't repeat itself (Phase 8)."""
+
+    __tablename__ = "spoke_up"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    kind: Mapped[str] = mapped_column(String(20))  # morning, evening, follow_up, weather, quiet
+    day: Mapped[date] = mapped_column(Date)
+    key: Mapped[str] = mapped_column(String(80), default="")  # e.g. the plan or follow-up it was about
+    at: Mapped[datetime] = mapped_column(DateTime)  # local time
+    text: Mapped[str] = mapped_column(String(1000), default="")

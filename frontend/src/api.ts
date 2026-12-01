@@ -1,6 +1,6 @@
 // Everything the frontend asks the backend goes through this file.
 
-import type { Headline, Lookup, Memory, MemoryChanges, Plan, PlanInput, Profile, Reminder, Weather } from "./types";
+import type { Headline, Lookup, Memory, MemoryChanges, Plan, PlanInput, Profile, Reminder, Weather, FollowUp, Initiative } from "./types";
 
 export type PartStatus = "ok" | "not_configured" | "error";
 
@@ -230,4 +230,26 @@ export function answerReminder(r: Reminder, action: "ok" | "snooze" | "done", mi
     method: "POST",
     body: JSON.stringify({ action, minutes }),
   });
+}
+
+// ---------------------------------------------------------------- Milo speaking up (Phase 8)
+export async function fetchInitiative(): Promise<Initiative> {
+  return request<Initiative>("/proactive/settings");
+}
+
+export async function saveInitiative(change: Partial<Initiative>): Promise<Initiative> {
+  return request<Initiative>("/proactive/settings", { method: "PUT", body: JSON.stringify(change) });
+}
+
+/** Anything Milo would like to say now? */
+export async function whatToSay(idleMinutes: number): Promise<{ kind: string | null; text: string }> {
+  return request("/proactive/next", { method: "POST", body: JSON.stringify({ idle_minutes: idleMinutes }) });
+}
+
+export async function fetchFollowUps(): Promise<FollowUp[]> {
+  return request<FollowUp[]>("/proactive/follow-ups");
+}
+
+export async function forgetFollowUp(id: string): Promise<void> {
+  await request(`/proactive/follow-ups/${id}`, { method: "DELETE" });
 }

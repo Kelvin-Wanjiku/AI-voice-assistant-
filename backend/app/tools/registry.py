@@ -85,7 +85,7 @@ def _all_specs() -> list[dict]:
 
 
 DATE_HELP = "The day: 'YYYY-MM-DD' (preferred), or 'today', 'tomorrow', or a weekday like 'thursday'."
-DIARY_TOOLS = {"see_plans", "add_plan", "change_plan", "remove_plan", "mark_done", "set_default_reminder"}
+DIARY_TOOLS = {"see_plans", "add_plan", "change_plan", "remove_plan", "mark_done", "set_default_reminder", "set_chat_times"}
 DIARY_CHANGES = DIARY_TOOLS - {"see_plans"}
 
 
@@ -144,6 +144,24 @@ def diary_specs() -> list[dict]:
             ["minutes_before"],
         ),
         _fn(
+            "set_chat_times",
+            "Change when Milo may start a conversation by itself (morning check-in, evening chat, follow-ups, weather "
+            "warnings, a chat after a quiet spell). Use when the person says e.g. 'you can talk to me any time', "
+            "'don't start chatting after 8 in the evening', 'only talk when I talk to you', 'say good morning at 7', "
+            "'no evening chats'. Fill in only what they asked to change.",
+            {
+                "when": {"type": "string", "enum": ["anytime", "between", "off"],
+                         "description": "anytime = whenever; between = only between start and end; off = only when they talk first."},
+                "start": {"type": "string", "description": "With 'between': from this time, HH:MM."},
+                "end": {"type": "string", "description": "With 'between': until this time, HH:MM."},
+                "morning_checkin": {"type": "string", "description": "Time of the morning check-in HH:MM, or 'off'."},
+                "evening_chat": {"type": "string", "description": "Time of the evening chat HH:MM, or 'off'."},
+                "quiet_chat_hours": {"type": "integer", "description": "Offer a chat after this many quiet hours; 0 = never."},
+                "weather_warnings": {"type": "boolean"},
+                "follow_ups": {"type": "boolean", "description": "Asking later about things they mentioned (like a sore back)."},
+            },
+        ),
+        _fn(
             "remove_plan",
             "Remove a plan. Only when the person clearly wants it removed or cancelled.",
             {"plan_id": {"type": "string", "description": "The id from the plans list."}},
@@ -162,9 +180,10 @@ def run_diary(name: str, args: dict) -> ToolResult:
     action = {
         "see_plans": diary.see_plans, "add_plan": diary.add, "change_plan": diary.change,
         "remove_plan": diary.remove, "mark_done": diary.mark_done, "set_default_reminder": diary.set_default_reminder,
+        "set_chat_times": diary.set_chat_times,
     }[name]
     label, text = action(args)
-    return ToolResult(label, text, changes_plans=name != "see_plans")
+    return ToolResult(label, text, changes_plans=name not in ("see_plans", "set_chat_times"))
 
 
 def parse_arguments(raw) -> dict:

@@ -88,12 +88,25 @@ def voice_status():
 # ---------------------------------------------------------------- speaking
 class PrepareIn(BaseModel):
     text: str = Field(max_length=6000)
+    voice: str | None = None
+    speed: float | None = None
 
 
 @router.post("/prepare")
-def prepare(body: PrepareIn):
-    """A reply, rewritten to be said out loud and split into short pieces."""
-    return {"pieces": sentences(body.text)}
+def prepare(body: PrepareIn, db: Session = Depends(get_db)):
+    """A reply, rewritten to be said out loud and split into pieces. Milo starts making the audio straight away,
+    in order, so each sentence is ready before the one before it has finished playing."""
+    pieces = sentences(body.text, speaker.making_speed)  # sized to how fast this computer makes speech
+    settings = read_settings(db)
+    speaker.make_ahead(pieces, body.voice or settings.voice, body.speed or settings.speed)
+    return {"pieces": pieces}
+
+
+@router.post("/stop")
+def stop_speaking():
+    """The person stopped Milo: don't make the rest of what it was going to say."""
+    speaker.forget_ahead()
+    return {"ok": True}
 
 
 class SpeakIn(BaseModel):
