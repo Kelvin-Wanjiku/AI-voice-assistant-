@@ -20,3 +20,6 @@ dist/
 # Milo's local memory database (personal data - never commit)
 backend/milo.db
 backend/milo.db-*
+
+# Milo's downloaded voice files (large; get them with: python -m app.voice.get_voices)
+backend/voice-models/

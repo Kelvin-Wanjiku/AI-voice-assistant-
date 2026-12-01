@@ -10,6 +10,8 @@ import * as api from "../api";
 import { useMilo } from "../data/MiloDataContext";
 import type { Reminder } from "../types";
 import { displayTime } from "../utils/time";
+import { reminderAnswer } from "../voice/understand";
+import { useVoice } from "../voice/VoiceContext";
 
 const CHECK_EVERY_MS = 30_000;
 
@@ -52,7 +54,9 @@ function chime() {
 }
 
 export default function ReminderBanner() {
-  const { plansVersion, plansChanged, sendMessage } = useMilo();
+  const { plansVersion, plansChanged, sendMessage, profile } = useMilo();
+  const { announce, phase, started } = useVoice();
+  const announced = useRef(new Set<string>());
   const navigate = useNavigate();
   const [due, setDue] = useState<Reminder[]>([]);
   const [busy, setBusy] = useState(false);
@@ -87,13 +91,14 @@ export default function ReminderBanner() {
   const timed = due.filter((r) => r.kind === "timed");
   const morning = due.filter((r) => r.kind === "morning");
   const showing: Reminder[] = timed.length ? [timed[0]] : morning;
-  if (!showing.length) return null;
-
   const answer = async (action: "ok" | "snooze" | "done", minutes = 10) => {
     setBusy(true);
     try {
       await Promise.all(showing.map((r) => api.answerReminder(r, action, minutes)));
-      if (action === "snooze") showing.forEach((r) => chimed.current.delete(keyOf(r)));
+      if (action === "snooze") {
+        showing.forEach((r) => chimed.current.delete(keyOf(r)));
+        announced.current.delete(showing.map(keyOf).join(","));
+      }
       if (action === "done") plansChanged();
       await check();
     } finally {
@@ -107,6 +112,30 @@ export default function ReminderBanner() {
     navigate("/chat");
     sendMessage(`When would be a good time today for ${listText(titles)}?`);
   };
+
+  // Say the reminder out loud once, when Milo isn't busy, and listen for "okay", "later" or "done".
+  const showingKey = showing.map(keyOf).join(",");
+  useEffect(() => {
+    if (!showing.length || !started || phase !== "idle" || announced.current.has(showingKey)) return;
+    const name = profile.name ? `, ${profile.name}` : "";
+    const first = showing[0];
+    const text =
+      first.kind === "morning"
+        ? `Good morning${name}. Today you've got ${listText(showing.map((r) => r.title))}, with no time set yet. ` +
+          `Would you like me to suggest a good time?`
+        : `Just a reminder${name}. ${first.title} is at ${first.time}, ${whenText(first)}` +
+          `${first.place ? `, at ${first.place}` : ""}. You can say okay, later, or done.`;
+    void announce(text, (heard) => {
+      const said = reminderAnswer(heard, first.kind === "morning");
+      if (said === "ask") void askForATime();
+      else if (said === "snooze") void answer("snooze", first.kind === "morning" ? 60 : 10);
+      else if (said) void answer(said);
+      return said !== null; // anything else goes to Milo as a normal question
+    }).then((done) => done && announced.current.add(showingKey));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showingKey, started, phase]);
+
+  if (!showing.length) return null;
 
   if (showing[0].kind === "morning") {
     return (

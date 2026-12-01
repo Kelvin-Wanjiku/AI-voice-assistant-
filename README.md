@@ -17,6 +17,7 @@ milo/
         ├── screens/         One file per screen: Home, Chat, My day, About me
         ├── components/      Pieces used on several screens (menu, icons, status)
         ├── data/            Shared data store + sample data
+        ├── voice/           Talking: listening, speaking, the voice conversation
         └── utils/           Small helpers (dates and times)
 ```
 
@@ -28,6 +29,8 @@ milo/
 - Phase 4: memory. Milo remembers useful things across sessions; About me shows and manages them. Done.
 - Phase 5: live information. Weather, news (personal to your interests), recipes and web search. Done.
 - Phase 6: planner and reminders. My day is real; Milo adds and changes plans in conversation; reminders pop up. Done.
+- Phase 7: voice. Talk to Milo with one big button; Milo answers out loud in a natural voice,
+  listens for your reply, and says reminders out loud. Done.
 
 ## Milo's brain (Phase 3)
 
@@ -94,7 +97,29 @@ so git ignores it. Delete the file to start completely fresh.
 - If Milo says it added or changed a plan but didn't, the backend catches it and makes it do it (or say so honestly). Reminders show on any screen while Milo
   is open. Spoken reminders come with voice (Phase 7); alerts with the app closed come with the phone app.
 
+## Voice (Phase 7)
+
+Milo is a voice assistant first: most people will only talk and listen.
+
+- **Speaking:** Kokoro, a free, natural voice that runs on this computer (`backend/app/voice/speaker.py`).
+  Download it once (about 350 MB) from the backend folder with the venv active: `python -m app.voice.get_voices`.
+  Without it, the browser's own voice is used. Six voices to choose from on About me, with "Hear it".
+- **Clear pronunciation:** before speaking, replies are rewritten the way people say them
+  (`backend/app/voice/speech_text.py`): "16:00" becomes "four in the afternoon", "-2°C" "minus two degrees",
+  "Man Utd v Brentford" "Manchester United versus Brentford"; links, emoji, lists and brackets are left out.
+  Teach Milo a word in `backend/app/voice/say_as.txt` (for example `Uppsala = Oopsahla`).
+- **Listening:** Whisper (large-v3-turbo) on Groq, free key in `backend/.env` as `GROQ_API_KEY`
+  (not needed if `LLM_PROVIDER=groq`). Without a key, Chrome or Edge listen instead.
+  Milo waits for a 1.6 second pause before deciding you've finished, learns the room's background noise,
+  and ignores words Whisper "hears" in silence.
+- **The conversation** (`frontend/src/voice/`): press the button and talk; Milo answers out loud and then
+  listens for 7 seconds in case you reply. Tap while Milo talks to stop it. Hold-on lines and reminders are
+  spoken too; answer a reminder with "okay", "later" or "done" (for plans with no time: "yes" to get a suggestion).
+- Browsers only allow sound after a click, so Milo opens with a "Start Milo" button.
+- Privacy: the recording is sent to Groq to be turned into words. Check Groq's data policy before real users.
+
 ## Rules for this project
 
 - Never commit `.env` files or `milo.db`. They hold secrets and personal data.
+- `backend/voice-models/` is large and downloaded; it's ignored by git.
 - Finish and test each phase before starting the next one.

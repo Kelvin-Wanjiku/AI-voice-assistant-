@@ -37,6 +37,14 @@ class Profile(Base):
     # When to remind about the day's plans that have no time: "HH:MM"; "off"; empty = 09:00.
     morning_time: Mapped[str | None] = mapped_column(String(5), nullable=True)
 
+    # Milo's voice (Phase 7). Empty = the default. See app/voice/speaker.py for the voices.
+    voice: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    voice_speed: Mapped[float | None] = mapped_column(Float, nullable=True)
+    voice_volume: Mapped[float | None] = mapped_column(Float, nullable=True)
+    voice_on: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # Milo speaks its answers
+    keep_listening: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # listen again after answering
+    talk_to_interrupt: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # talking stops Milo
+
 
 class Memory(Base):
     """One thing Milo remembers, like "Has a farm and likes working on it"."""

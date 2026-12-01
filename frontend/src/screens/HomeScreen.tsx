@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchNews, fetchUpcoming, fetchWeather } from "../api";
-import { MicIcon } from "../components/Icons";
+import TalkButton from "../components/TalkButton";
 import { useMilo } from "../data/MiloDataContext";
 import type { Headline, Plan, Weather } from "../types";
 import { dayLabel, displayTime, greeting, longDate } from "../utils/time";
@@ -62,12 +62,7 @@ export default function HomeScreen() {
       <p className="screen__lead">{longDate()}</p>
 
       {/* The main action. In Phase 7 this button starts listening straight away. */}
-      <Link to="/chat" className="talk">
-        <span className="talk__circle">
-          <MicIcon size={44} />
-        </span>
-        <span className="talk__label">Talk to Milo</span>
-      </Link>
+      <TalkButton big />
 
       <section className="panel" aria-labelledby="weather-heading" aria-live="polite">
         <h2 id="weather-heading" className="panel__title">

@@ -114,14 +114,14 @@ export default function ChatScreen() {
       </section>
 
       <form className="composer" onSubmit={onSubmit}>
-        <label htmlFor="message" className="composer__label">Your message</label>
+        <label htmlFor="message" className="composer__label">Or type to Milo</label>
         <div className="composer__row">
           <input
             id="message"
             ref={inputRef}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Type to Milo…"
+            placeholder="Type here…"
             autoComplete="off"
             maxLength={2000}
           />

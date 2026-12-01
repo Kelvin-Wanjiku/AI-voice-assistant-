@@ -2,6 +2,8 @@ import { useEffect, useRef } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import NavBar from "./components/NavBar";
 import ReminderBanner from "./components/ReminderBanner";
+import StartMilo from "./components/StartMilo";
+import TalkButton from "./components/TalkButton";
 import AboutMeScreen from "./screens/AboutMeScreen";
 import ChatScreen from "./screens/ChatScreen";
 import HomeScreen from "./screens/HomeScreen";
@@ -43,6 +45,9 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
+      {/* Home has its own big talk button; every other screen gets one at the bottom */}
+      {pathname !== "/" && <TalkButton />}
+      <StartMilo />
     </div>
   );
 }

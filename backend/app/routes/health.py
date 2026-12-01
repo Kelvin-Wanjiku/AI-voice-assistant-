@@ -4,6 +4,8 @@ from app.config import get_settings
 from app.db import check_database
 from app.llm import BrainNotConfigured, current_setup
 from app.tools import web_search
+from app.voice import listener
+from app.voice.speaker import speaker
 
 router = APIRouter(tags=["health"])
 
@@ -30,5 +32,15 @@ def health() -> dict:
             {"status": "ok", "message": "Tavily"}
             if web_search.is_configured()
             else {"status": "not_configured", "message": "Add TAVILY_API_KEY to backend/.env to let Milo search the web."}
+        ),
+        "speaking": (
+            {"status": "ok", "message": "Milo's own voice"}
+            if speaker.state().ready or not speaker.state().problem
+            else {"status": "not_configured", "message": speaker.state().problem}
+        ),
+        "listening": (
+            {"status": "ok", "message": "Whisper on Groq"}
+            if listener.listening_key()
+            else {"status": "not_configured", "message": "Add GROQ_API_KEY to backend/.env (free). Until then, Chrome or Edge listens."}
         ),
     }

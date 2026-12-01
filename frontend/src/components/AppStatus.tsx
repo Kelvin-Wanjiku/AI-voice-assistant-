@@ -44,6 +44,8 @@ export default function AppStatus() {
       : health.web_search.status === "ok"
         ? "Working"
         : `Not set up yet: ${health.web_search.message}`;
+  const part = (h?: { status: string; message?: string }) =>
+    loading ? "Checking…" : failed || !h ? "Needs the backend first" : h.status === "ok" ? `Working (${h.message})` : `Not set up yet: ${h.message}`;
   const database = loading
     ? "Checking…"
     : failed || !health
@@ -59,6 +61,8 @@ export default function AppStatus() {
         <li><strong>Milo's brain (AI):</strong> {ai}</li>
         <li><strong>Memory database:</strong> {database}</li>
         <li><strong>Web search:</strong> {search}</li>
+        <li><strong>Milo's voice:</strong> {part(health?.speaking)}</li>
+        <li><strong>Listening:</strong> {part(health?.listening)}</li>
       </ul>
       <button className="button button--quiet" onClick={check} disabled={loading}>
         {loading ? "Checking…" : "Check again"}

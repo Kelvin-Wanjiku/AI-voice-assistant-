@@ -902,3 +902,306 @@ select:focus-visible {
     transition: background-color 0.15s, color 0.15s;
   }
 }
+
+/* ============ Talking to Milo (Phase 7) ============ */
+.screen {
+  padding-bottom: 11rem; /* room for the talk button at the bottom */
+}
+
+.voice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.voice--dock {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 1.25rem;
+  z-index: 20;
+  width: min(36rem, calc(100% - 1.5rem));
+  pointer-events: none; /* only the button and caption take clicks */
+}
+
+.voice--dock > * {
+  pointer-events: auto;
+}
+
+.voice--big {
+  align-items: flex-start;
+  margin-bottom: 1.75rem;
+}
+
+.voice__button {
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-radius: 999px;
+  padding: 0.7rem 1.75rem 0.7rem 0.7rem;
+  box-shadow: 0 6px 22px rgba(22, 36, 44, 0.28);
+  text-align: left;
+}
+
+.voice--big .voice__button {
+  padding: 0.9rem 2.2rem 0.9rem 0.9rem;
+  box-shadow: none;
+}
+
+.voice__button:hover {
+  background: var(--accent-dark);
+}
+
+.voice__button:focus-visible {
+  outline: 4px solid var(--ink);
+  outline-offset: 4px;
+}
+
+.voice__circle {
+  position: relative;
+  width: 4.2rem;
+  height: 4.2rem;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.voice--big .voice__circle {
+  width: 5.5rem;
+  height: 5.5rem;
+}
+
+/* The ring grows with the person's voice, so they can see Milo is hearing them. */
+.voice__ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 5px solid #ffd76a;
+  opacity: 0;
+  transform: scale(calc(1 + var(--level, 0) * 0.12));
+}
+
+.voice--listening .voice__ring,
+.voice--hearing .voice__ring {
+  opacity: 1;
+}
+
+.voice--listening .voice__button,
+.voice--hearing .voice__button {
+  background: #1d4ed8;
+}
+
+.voice--speaking .voice__button {
+  background: var(--accent-dark);
+}
+
+.voice__label {
+  display: flex;
+  flex-direction: column;
+}
+
+.voice__main {
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.voice--big .voice__main {
+  font-size: 1.6rem;
+}
+
+.voice__hint {
+  font-size: 0.95rem;
+  opacity: 0.92;
+}
+
+.voice__caption {
+  width: 100%;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.8rem 1rem;
+  font-size: 1.15rem;
+  box-shadow: 0 6px 22px rgba(22, 36, 44, 0.16);
+  max-height: 9.5rem;
+  overflow-y: auto;
+}
+
+.voice--big .voice__caption {
+  box-shadow: none;
+}
+
+.voice__who {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.voice__notice {
+  color: var(--bad);
+  font-weight: 700;
+}
+
+/* ----- Start screen ----- */
+.start {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--bg);
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+}
+
+.start__card {
+  text-align: center;
+  max-width: 30rem;
+}
+
+.start__brand {
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 1.3rem;
+}
+
+.start__title {
+  font-size: 2.6rem;
+  line-height: 1.15;
+  margin: 0.25rem 0 1.75rem;
+}
+
+.start__button {
+  font-size: 1.6rem;
+  padding: 1.1rem 3rem;
+  border-radius: 999px;
+}
+
+.start__hint {
+  margin-top: 1.25rem;
+  color: var(--ink-soft);
+}
+
+/* ----- Voice settings ----- */
+.voice-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.voice-panel h2 {
+  margin: 0;
+}
+
+.voice-panel__warning {
+  background: var(--idea);
+  border: 2px solid var(--idea-line);
+  border-radius: var(--radius);
+  padding: 0.6rem 0.8rem;
+  color: var(--ink);
+}
+
+.voice-choices {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.voice-choices legend {
+  padding: 0;
+  margin-bottom: 0.5rem;
+  color: var(--ink-soft);
+}
+
+.voice-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.5rem 0.6rem 0.5rem 0.8rem;
+}
+
+.voice-choice--on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.voice-choice__pick {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  cursor: pointer;
+  flex: 1;
+}
+
+.voice-choice__pick input {
+  width: 1.5rem;
+  height: 1.5rem;
+  accent-color: var(--accent);
+}
+
+.voice-choice__pick > span {
+  display: flex;
+  flex-direction: column;
+}
+
+.voice-choice__about {
+  font-size: 0.95rem;
+  color: var(--ink-soft);
+}
+
+.voice-panel__row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.voice-panel__row label {
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .screen {
+    padding-bottom: calc(var(--nav-height) + 10rem);
+  }
+  .voice--dock {
+    bottom: calc(var(--nav-height) + 0.6rem);
+  }
+  .voice__button {
+    padding-right: 1.25rem;
+  }
+  .voice__main {
+    font-size: 1.2rem;
+  }
+  .voice--big .voice__main {
+    font-size: 1.4rem;
+  }
+  .start__title {
+    font-size: 2.1rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .voice__ring {
+    transition: transform 0.08s linear, opacity 0.2s;
+  }
+  .voice--listening .voice__ring {
+    animation: voice-pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes voice-pulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}

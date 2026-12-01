@@ -26,6 +26,13 @@ class Settings(BaseSettings):
     # Web search (optional). Free key from https://app.tavily.com
     tavily_api_key: str = ""
 
+    # Milo's ears (Phase 7): Whisper on Groq. Free key from https://console.groq.com/keys
+    # Not needed if LLM_PROVIDER=groq: then LLM_API_KEY is used for listening too.
+    groq_api_key: str = ""
+    voice_language: str = "en"  # the language the person speaks to Milo in ("en", "sv", ...)
+    # Where Milo's voice files are kept (downloaded with: python -m app.voice.get_voices)
+    voice_models_dir: str = "voice-models"
+
     @field_validator("holding_after_seconds", mode="before")
     @classmethod
     def read_seconds(cls, value):

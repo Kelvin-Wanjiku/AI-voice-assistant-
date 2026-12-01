@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import VoicePanel from "../components/VoicePanel";
 import { Link } from "react-router-dom";
 import AppStatus from "../components/AppStatus";
 import { useMilo } from "../data/MiloDataContext";
@@ -157,6 +158,9 @@ export default function AboutMeScreen() {
         </div>
         {nameMessage && <p className="form-message" role="status">{nameMessage}</p>}
       </form>
+
+      {/* ----- Milo's voice ----- */}
+      <VoicePanel />
 
       {/* ----- Town ----- */}
       <form className="panel name-form" onSubmit={onSaveTown}>

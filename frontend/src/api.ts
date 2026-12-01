@@ -15,6 +15,8 @@ export interface HealthResponse {
   ai: PartHealth;
   database: PartHealth;
   web_search: PartHealth;
+  speaking?: PartHealth;
+  listening?: PartHealth;
 }
 
 /** One line of the conversation, in the shape the backend expects. */

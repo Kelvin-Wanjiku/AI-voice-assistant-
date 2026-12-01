@@ -1,0 +1,6 @@
+# How Milo should say particular words, one per line:   written = how to say it
+# Useful for names or places Milo says wrongly. Spell the right-hand side the way it sounds in English.
+# Remove the # at the start of a line to use it. Changes work straight away, no restart needed.
+#
+# Uppsala = Oopsahla
+# Siobhan = Shivawn
