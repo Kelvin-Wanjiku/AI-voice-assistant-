@@ -1,11 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
-import InitiativePanel from "../components/InitiativePanel";
-import VoicePanel from "../components/VoicePanel";
 import { Link } from "react-router-dom";
 import AppStatus from "../components/AppStatus";
 import { useMilo } from "../data/MiloDataContext";
 import { MEMORY_CATEGORIES } from "../types";
-import { REMINDERS } from "../components/PlanForm";
 
 export default function AboutMeScreen() {
   const {
@@ -17,14 +14,11 @@ export default function AboutMeScreen() {
     reloadMemory,
     saveName,
     saveTown,
-    saveDefaultReminder,
     setMemoryEnabled,
     addMemory,
     forgetMemory,
     undoForget,
     forgetEverything,
-    showDetails,
-    setShowDetails,
   } = useMilo();
 
   // ----- Name -----
@@ -50,18 +44,6 @@ export default function AboutMeScreen() {
     const error = await saveTown(town);
     setSavingTown(false);
     setTownMessage(error ? { text: error, bad: true } : { text: town.trim() ? "Saved. Milo will use this for the weather." : "Town removed.", bad: false });
-  };
-
-  // ----- Default reminder -----
-  const [reminderMessage, setReminderMessage] = useState<{ text: string; bad: boolean } | null>(null);
-  const onReminderChange = async (value: string) => {
-    const minutes = value === "null" ? null : Number(value);
-    const { error, plansUpdated } = await saveDefaultReminder(minutes);
-    setReminderMessage(
-      error
-        ? { text: error, bad: true }
-        : { text: `Saved.${plansUpdated ? ` ${plansUpdated} of your plans changed to match.` : ""}`, bad: false },
-    );
   };
 
   // ----- Remembering on/off -----
@@ -151,9 +133,6 @@ export default function AboutMeScreen() {
         {nameMessage && <p className="form-message" role="status">{nameMessage}</p>}
       </form>
 
-      {/* ----- Milo's voice ----- */}
-      <VoicePanel />
-
       {/* ----- Town ----- */}
       <form className="panel name-form" onSubmit={onSaveTown}>
         <label htmlFor="your-town" className="panel__title">Your town (for the weather)</label>
@@ -179,32 +158,6 @@ export default function AboutMeScreen() {
           </p>
         )}
       </form>
-
-      {/* ----- Default reminder ----- */}
-      <div className="panel name-form">
-        <label htmlFor="default-reminder" className="panel__title">Reminders for my plans</label>
-        <select
-          id="default-reminder"
-          value={String(profile.defaultReminder)}
-          onChange={(e) => void onReminderChange(e.target.value)}
-        >
-          {REMINDERS.map((r) => (
-            <option key={r.label} value={String(r.value)}>{r.label}</option>
-          ))}
-          {!REMINDERS.some((r) => r.value === profile.defaultReminder) && (
-            <option value={String(profile.defaultReminder)}>{profile.defaultReminder} minutes before</option>
-          )}
-        </select>
-        <p className="panel__note">For plans with a time. Plans whose reminder you set yourself keep their own. You can also just tell Milo.</p>
-        {reminderMessage && (
-          <p className={`form-message ${reminderMessage.bad ? "form-message--bad" : ""}`} role={reminderMessage.bad ? "alert" : "status"}>
-            {reminderMessage.text}
-          </p>
-        )}
-      </div>
-
-      {/* ----- When Milo starts a chat (includes the morning time) ----- */}
-      <InitiativePanel />
 
       {/* ----- Remembering on/off ----- */}
       <div className="panel">
@@ -302,19 +255,6 @@ export default function AboutMeScreen() {
         </div>
       )}
 
-      {/* ----- For helpers ----- */}
-      <div className="panel helper-panel">
-        <label className="switch">
-          <input type="checkbox" checked={showDetails} onChange={(e) => setShowDetails(e.target.checked)} />
-          <span>Show what Milo looked up and remembered</span>
-        </label>
-        <p className="panel__note">
-          Adds small notes and links under Milo's replies in the chat. Useful for helpers and testing. This only
-          changes this device.
-        </p>
-      </div>
-
-      <AppStatus />
     </>
   );
 }

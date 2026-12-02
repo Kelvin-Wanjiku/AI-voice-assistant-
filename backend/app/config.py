@@ -11,7 +11,12 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     app_name: str = "Milo"
-    frontend_origin: str = "http://localhost:5173"
+    # Where the app may be opened from (CORS). Several are allowed, separated by commas: the dev server,
+    # the phone app (Capacitor uses capacitor://localhost and http://localhost), or your website later.
+    frontend_origin: str = "http://localhost:5173,capacitor://localhost,http://localhost"
+    # The page at http://localhost:8000/docs lists every address of the backend. Handy while building;
+    # switch off (false) when Milo is online.
+    api_docs: bool = True
     database_url: str = ""
 
     # Milo's brain. See llm.py for the providers you can choose from.

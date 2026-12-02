@@ -17,12 +17,37 @@ def new_id() -> str:
     return uuid.uuid4().hex[:12]
 
 
+class User(Base):
+    """An account (Phase 9). Each person's memories, plans, contacts and settings belong to their account."""
+
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    username: Mapped[str] = mapped_column(String(80), unique=True, index=True)  # stored in lower case
+    password_hash: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class LoginSession(Base):
+    """A device that's logged in. Only a fingerprint (hash) of the key is kept, never the key itself."""
+
+    __tablename__ = "login_sessions"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(String(32), ForeignKey("users.id"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    stay_logged_in: Mapped[bool] = mapped_column(Boolean, default=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class Profile(Base):
-    """Basic facts and choices about the person. There is one row, because Milo has one user for now."""
+    """Basic facts and choices about the person. One row per account (before Phase 9: one row, id 1)."""
 
     __tablename__ = "profile"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
     name: Mapped[str] = mapped_column(String(60), default="")
     memory_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
 
@@ -54,6 +79,13 @@ class Profile(Base):
     weather_warnings: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     follow_ups: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 
+    # Hearing, eyesight and safety (Phase 9). Empty = the default (see app/routes/settings.py).
+    text_size: Mapped[str | None] = mapped_column(String(10), nullable=True)  # "normal", "large", "largest"
+    high_contrast: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    captions: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # show Milo's words while it speaks
+    listen_pause: Mapped[float | None] = mapped_column(Float, nullable=True)  # seconds of quiet = "I've finished"
+    emergency_number: Mapped[str | None] = mapped_column(String(20), nullable=True)  # e.g. "112"
+
 
 class Memory(Base):
     """One thing Milo remembers, like "Has a farm and likes working on it"."""
@@ -61,6 +93,7 @@ class Memory(Base):
     __tablename__ = "memories"
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    user_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
     category: Mapped[str] = mapped_column(String(40))
     text: Mapped[str] = mapped_column(String(200))
     source: Mapped[str] = mapped_column(String(20), default="chat")  # "chat" or "added" (typed on About me)
@@ -74,12 +107,15 @@ class Plan(Base):
     __tablename__ = "plans"
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    user_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
     title: Mapped[str] = mapped_column(String(120))
     day: Mapped[date] = mapped_column(Date)  # the date, or the first date for repeating plans
     time: Mapped[str | None] = mapped_column(String(5), nullable=True)  # "HH:MM", or empty for "any time"
     duration_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     note: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    place: Mapped[str | None] = mapped_column(String(120), nullable=True)  # where, e.g. "Old Trafford" or "Anna's house"
+    place: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    kind: Mapped[str | None] = mapped_column(String(12), nullable=True)  # "medication", or empty for a plan (Phase 9)
+    dose: Mapped[str | None] = mapped_column(String(80), nullable=True)  # e.g. "one tablet", for medication  # where, e.g. "Old Trafford" or "Anna's house"
     repeat: Mapped[str] = mapped_column(String(10), default="none")  # "none", "daily" or "weekly"
     remind_before: Mapped[int | None] = mapped_column(Integer, nullable=True)  # minutes; empty = no reminder
     source: Mapped[str] = mapped_column(String(20), default="added")  # "chat" or "added" (on My day)
@@ -100,6 +136,7 @@ class PlanDay(Base):
     day: Mapped[date] = mapped_column(Date)
     done: Mapped[bool] = mapped_column(Boolean, default=False)
     reminded: Mapped[bool] = mapped_column(Boolean, default=False)
+    rechecked: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # medication: "have you taken it?" asked
     snooze_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # local time
 
 
@@ -109,6 +146,7 @@ class FollowUp(Base):
     __tablename__ = "follow_ups"
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    user_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
     about: Mapped[str] = mapped_column(String(120))  # e.g. "sore back"
     question: Mapped[str] = mapped_column(String(200))  # e.g. "How's your back feeling today?"
     ask_on: Mapped[date] = mapped_column(Date)
@@ -122,8 +160,23 @@ class SpokeUp(Base):
     __tablename__ = "spoke_up"
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    user_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
     kind: Mapped[str] = mapped_column(String(20))  # morning, evening, follow_up, weather, quiet
     day: Mapped[date] = mapped_column(Date)
     key: Mapped[str] = mapped_column(String(80), default="")  # e.g. the plan or follow-up it was about
     at: Mapped[datetime] = mapped_column(DateTime)  # local time
     text: Mapped[str] = mapped_column(String(1000), default="")
+
+
+class Contact(Base):
+    """Family, friends, the doctor: people to call quickly (Phase 9)."""
+
+    __tablename__ = "contacts"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    user_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    relation: Mapped[str] = mapped_column(String(60), default="")  # "daughter", "doctor", "neighbour"
+    phone: Mapped[str] = mapped_column(String(40))
+    emergency: Mapped[bool] = mapped_column(Boolean, default=False)  # called by the help button
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

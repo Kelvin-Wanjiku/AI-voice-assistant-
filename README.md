@@ -2,6 +2,18 @@
 
 An AI companion for older adults that remembers what matters to them.
 
+## Using Milo on this computer (Windows)
+
+1. Once, and after copying a new version: double-click **Build Milo.bat**. It installs what's needed,
+   downloads Milo's voice (once) and builds the app.
+2. Every day: double-click **Start Milo.bat**. Milo opens in the browser at http://localhost:8000.
+   Close the black window to stop Milo.
+3. Optional: double-click **Start Milo with Windows.bat** so Milo starts by itself when you log in
+   (run it again to switch that off).
+
+Settings and keys still go in `backend/.env` (see `backend/.env.example`). For developing, the two terminals
+(`uvicorn app.main:app --reload` and `npm run dev`) work as before.
+
 ## Project layout
 
 ```
@@ -14,7 +26,8 @@ milo/
         ├── types.ts         Shapes of Milo's data (plans, memories, messages)
         ├── api.ts           Talks to the backend
         ├── styles.css       All the styling
-        ├── screens/         One file per screen: Home, Chat, My day, About me
+        ├── auth/            Logging in: the login screen, and sending the login key
+        ├── screens/         One file per screen: Home, Chat, My day, Settings (About me is in Settings)
         ├── components/      Pieces used on several screens (menu, icons, status)
         ├── data/            Shared data store + sample data
         ├── voice/           Talking: listening, speaking, the voice conversation
@@ -33,6 +46,8 @@ milo/
   listens for your reply, and says reminders out loud. Done.
 - Phase 8: Milo starts conversations by itself, when you allow it: a morning check-in, follow-ups
   ("How's your back today?"), weather warnings before you go out, an evening chat, and a chat after a quiet spell. Done.
+- Phase 9: accounts (sign up, log in, stay logged in), each person's data private; a new look; Settings;
+  medicine reminders; contacts and a help button; hearing and eyesight settings; security; one-click start. Done.
 
 ## Milo's brain (Phase 3)
 
@@ -138,8 +153,40 @@ Milo is a voice assistant first: most people will only talk and listen.
   With Milo's voice off, it shows as a "Milo says" card instead.
 - About me also lists what Milo plans to ask about later, with "Don't ask".
 
+## Accounts, Settings and safety (Phase 9)
+
+- **Accounts** (`backend/app/users.py`, `backend/app/routes/account.py`, `frontend/src/auth/`):
+  sign up and log in with a username (or email) and password. "Stay logged in on this device" keeps you
+  logged in for 90 days (renewed with use); otherwise 12 hours, until the browser closes.
+  Passwords are stored only as scrypt fingerprints; login keys only as fingerprints too.
+  Every memory, plan, contact, follow-up and setting belongs to one account; nobody sees anyone else's.
+  The first account made takes over what was saved before accounts existed.
+  After 5 wrong passwords there's a short wait, longer each time.
+- **Settings**: About me, Milo's voice, Hearing and eyesight (text size, extra contrast, captions, how long
+  Milo waits while you speak), Contacts and emergency, Reminders, When Milo starts a chat, Account
+  (log out, log out everywhere, change password, download your information, delete your account),
+  Is everything working.
+- **Medicine reminders**: tick "This is a medicine" when adding a plan (or tell Milo). Reminded at the time
+  with Taken / Remind me in 10 minutes / OK, and asked "have you taken it?" 30 minutes later if not ticked.
+  Answer by voice: "taken", "later", "skip it". Milo never advises on doses.
+- **Contacts and help**: one-press call buttons on Home, a "Get help" button (emergency number and
+  emergency contacts), and "Milo, call my daughter" shows a big call button. Milo never phones by itself.
+- **Look**: deep navy, turquoise, mint and warm cream; large bold text; every colour pair passes WCAG AA.
+- **Safety** (`backend/app/safety.py`): browser safety headers; a fair-use limit per account on AI replies,
+  speech and listening (so nobody can use up your free AI allowance); login attempts limited per place;
+  CORS only for the laptop app and the phone app (add your website in `FRONTEND_ORIGIN` when online).
+
+## Ready for later: online and the phone app
+
+- **Phone app (Capacitor)**: `frontend/capacitor.config.json` is ready (app id `com.milo.companion`).
+  The app talks to the backend address in `VITE_API_URL` when it's built (empty = same address).
+- **Website (Netlify)**: `frontend/netlify.toml` builds the app; put the backend's address in its /api redirect.
+- **Backend online**: `backend/Dockerfile` runs it on any container host (about 1 GB memory for the voice);
+  use an online database (`DATABASE_URL`), set `API_DOCS=false`, and add the website to `FRONTEND_ORIGIN`.
+
 ## Rules for this project
 
 - Never commit `.env` files or `milo.db`. They hold secrets and personal data.
 - `backend/voice-models/` is large and downloaded; it's ignored by git.
+- Every new personal table gets a `user_id`, and every query filters by `users.user_id()`.
 - Finish and test each phase before starting the next one.

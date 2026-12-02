@@ -1,21 +1,31 @@
 /* ============ Colours, font and base size ============ */
 :root {
-  --bg: #f2f5f7;
-  --surface: #ffffff;
-  --ink: #16242c;
-  --ink-soft: #46565f;
-  --line: #c9d4da;
-  --accent: #0f5c63;
-  --accent-dark: #0b4a50;
-  --accent-soft: #dcecee;
+  /* Milo's colours (Phase 9): deep navy, turquoise, mint and warm cream.
+     Every text/background pair here passes the WCAG AA contrast check (most pass AAA). */
+  --navy: #142b4c;
+  --navy-dark: #0c1d36;
+  --turquoise: #0e7c7b;
+  --turquoise-light: #7fe0cf; /* on navy only */
+  --mint: #d5f1e6;
+  --mint-line: #9cd9c3;
+  --cream: #fbf5ea;
+
+  --bg: var(--cream);
+  --surface: #fffdf8;
+  --ink: #13233a;
+  --ink-soft: #44546a;
+  --line: #ddd3c1;
+  --accent: var(--turquoise);
+  --accent-dark: #0b6e6d;
+  --accent-soft: var(--mint);
   --accent-ink: #ffffff;
-  --idea: #fff6db;
-  --idea-line: #e6cf86;
-  --bad: #9b2222;
+  --idea: #fff3d6;
+  --idea-line: #e8c977;
+  --bad: #b3261e;
 
   --font: "Atkinson Hyperlegible", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
-  --radius: 0.75rem;
-  --nav-height: 5.25rem;
+  --radius: 1rem;
+  --nav-height: 5.5rem;
 }
 
 *,
@@ -25,7 +35,15 @@
 }
 
 html {
-  font-size: 125%; /* 20px base: comfortable for older eyes */
+  font-size: 125%; /* 20px base: comfortable for older eyes. Settings → Hearing and eyesight changes it. */
+}
+
+html[data-text-size="normal"] {
+  font-size: 112.5%;
+}
+
+html[data-text-size="largest"] {
+  font-size: 150%;
 }
 
 body {
@@ -1303,4 +1321,577 @@ select:focus-visible {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/* ============ Phase 9: the new look ============ */
+body {
+  font-weight: 500;
+}
+
+h1,
+h2,
+.screen__title {
+  color: var(--navy);
+}
+
+.screen__title {
+  font-weight: 800;
+}
+
+/* Navy menu bar, mint for the current screen */
+.nav {
+  background: var(--navy);
+  border-bottom: 0;
+  box-shadow: 0 2px 12px rgba(12, 29, 54, 0.25);
+}
+
+.nav__brand {
+  color: var(--turquoise-light);
+  font-size: 1.5rem;
+  letter-spacing: 0.02em;
+}
+
+.nav__link {
+  color: #ffffff;
+  font-size: 1.05rem;
+}
+
+.nav__link:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.nav__link.active {
+  color: var(--navy);
+  background: var(--mint);
+}
+
+.nav__link:focus-visible {
+  outline: 4px solid var(--turquoise-light);
+}
+
+@media (max-width: 640px) {
+  .nav {
+    border-top: 0;
+    box-shadow: 0 -2px 12px rgba(12, 29, 54, 0.25);
+  }
+  .nav__link {
+    font-size: 0.85rem;
+    min-height: 4.4rem;
+  }
+}
+
+.panel {
+  border-color: var(--line);
+  box-shadow: 0 1px 3px rgba(20, 43, 76, 0.06);
+}
+
+.panel__title {
+  color: var(--navy);
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.button {
+  min-height: 3.25rem;
+  border-radius: 0.9rem;
+  font-weight: 800;
+}
+
+.button--danger {
+  background: var(--bad);
+  border-color: var(--bad);
+  color: #fff;
+}
+
+.button--danger:hover:not(:disabled) {
+  background: #8f1d17;
+  border-color: #8f1d17;
+}
+
+/* The big talk button: turquoise, with a mint ring */
+.voice__button {
+  background: var(--turquoise);
+}
+
+.voice__circle {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.voice--big .voice__button {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 1.1rem 2rem 1.1rem 1.1rem;
+  box-shadow: 0 8px 24px rgba(14, 124, 123, 0.3);
+}
+
+.voice--big .voice__circle {
+  width: 6.5rem;
+  height: 6.5rem;
+}
+
+.voice--big .voice__main {
+  font-size: 1.9rem;
+}
+
+.voice--listening .voice__button,
+.voice--hearing .voice__button {
+  background: var(--navy);
+}
+
+.voice__ring {
+  border-color: var(--turquoise-light);
+}
+
+/* ----- Login ----- */
+.login {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: linear-gradient(160deg, var(--navy) 0%, var(--navy) 38%, var(--cream) 38%);
+}
+
+.login__card {
+  width: min(32rem, 100%);
+  background: var(--surface);
+  border-radius: 1.5rem;
+  padding: 2rem 1.75rem;
+  box-shadow: 0 12px 40px rgba(12, 29, 54, 0.25);
+}
+
+.login__brand {
+  color: var(--turquoise);
+  font-weight: 800;
+  font-size: 1.4rem;
+}
+
+.login__title {
+  font-size: 2.2rem;
+  margin: 0.1rem 0 0.3rem;
+}
+
+.login__lead {
+  color: var(--ink-soft);
+  margin-bottom: 1.25rem;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.4rem;
+  background: var(--mint);
+  padding: 0.35rem;
+  border-radius: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.tab {
+  flex: 1;
+  font: inherit;
+  font-weight: 800;
+  min-height: 3.25rem;
+  border: 0;
+  border-radius: 0.8rem;
+  background: transparent;
+  color: var(--navy);
+  cursor: pointer;
+}
+
+.tab--on {
+  background: var(--navy);
+  color: #fff;
+}
+
+.tab:focus-visible {
+  outline: 4px solid var(--turquoise);
+  outline-offset: 2px;
+}
+
+.login__form,
+.contact-form,
+.danger-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.login__form label,
+.contact-form label,
+.settings-label,
+form.panel > label {
+  font-weight: 800;
+  color: var(--navy);
+  margin-top: 0.35rem;
+}
+
+.password {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.password input {
+  flex: 1;
+}
+
+.login__stay {
+  margin-top: 0.6rem;
+}
+
+.login__submit {
+  margin-top: 0.75rem;
+  min-height: 3.75rem;
+  font-size: 1.2rem;
+}
+
+/* ----- Settings ----- */
+.settings-menu {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.settings-tile {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.1rem;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 1.1rem;
+  color: var(--ink);
+  text-decoration: none;
+  min-height: 5rem;
+}
+
+.settings-tile:hover {
+  border-color: var(--turquoise);
+  background: #ffffff;
+}
+
+.settings-tile:focus-visible {
+  outline: 4px solid var(--navy);
+  outline-offset: 2px;
+}
+
+.settings-tile__icon {
+  display: grid;
+  place-items: center;
+  width: 3.2rem;
+  height: 3.2rem;
+  border-radius: 0.9rem;
+  background: var(--mint);
+  color: var(--navy);
+  flex-shrink: 0;
+}
+
+.settings-tile__title {
+  display: block;
+  font-weight: 800;
+  font-size: 1.15rem;
+  color: var(--navy);
+}
+
+.settings-tile__about {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3rem;
+  font-weight: 800;
+  color: var(--turquoise);
+  text-decoration: none;
+  margin-bottom: 0.5rem;
+}
+
+.back-link:hover {
+  text-decoration: underline;
+}
+
+.settings-legend {
+  font-weight: 800;
+  color: var(--navy);
+  margin-bottom: 0.4rem;
+}
+
+.settings-note {
+  margin: 0.25rem 0.25rem 1rem;
+}
+
+.choice-list--row {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+.choice-list--row .choice {
+  flex: 1;
+  min-width: 7rem;
+}
+
+.choice--normal strong {
+  font-size: 0.9rem;
+}
+
+.choice--large strong {
+  font-size: 1.1rem;
+}
+
+.choice--largest strong {
+  font-size: 1.35rem;
+}
+
+.form-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+}
+
+.danger-link {
+  color: var(--bad);
+  display: block;
+  margin-top: 1rem;
+}
+
+.danger-box {
+  margin-top: 1rem;
+  border: 2px solid var(--bad);
+  border-radius: var(--radius);
+  padding: 1rem;
+  background: #fff5f4;
+}
+
+/* ----- Contacts ----- */
+.contacts {
+  list-style: none;
+  margin: 0.5rem 0 1rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.contact-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.6rem 0.8rem;
+}
+
+.contact-row > span:first-child {
+  display: flex;
+  flex-direction: column;
+}
+
+.contact-row__relation {
+  color: var(--ink-soft);
+}
+
+.contact-row__phone {
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+}
+
+.contact-row__buttons {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.badge {
+  display: inline-block;
+  width: fit-content;
+  background: #fde8e6;
+  color: var(--bad);
+  font-weight: 800;
+  font-size: 0.8rem;
+  border-radius: 999px;
+  padding: 0.1rem 0.6rem;
+  margin: 0.15rem 0;
+}
+
+/* ----- Help and calls on Home ----- */
+.help {
+  margin-bottom: 1.25rem;
+}
+
+.help__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.2rem;
+  min-height: 3.75rem;
+  padding: 0.5rem 1.5rem;
+  border-radius: 999px;
+}
+
+.help__sheet {
+  margin-top: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  background: #fff5f4;
+  border: 2px solid #f1c4bf;
+  border-radius: var(--radius);
+  padding: 1rem;
+}
+
+.call-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  text-decoration: none;
+  font-size: 1.15rem;
+  min-height: 3.75rem;
+}
+
+.quick-calls {
+  list-style: none;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.6rem;
+}
+
+.quick-call {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: var(--mint);
+  border: 2px solid var(--mint-line);
+  border-radius: 1rem;
+  padding: 0.7rem 0.9rem;
+  color: var(--navy);
+  text-decoration: none;
+  min-height: 4rem;
+}
+
+.quick-call:hover {
+  border-color: var(--turquoise);
+}
+
+.quick-call:focus-visible {
+  outline: 4px solid var(--navy);
+  outline-offset: 2px;
+}
+
+.quick-call__icon {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  background: var(--turquoise);
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.quick-call__name {
+  display: block;
+  font-weight: 800;
+}
+
+.quick-call__phone {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+.call-card__number {
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  margin-bottom: 0.6rem;
+}
+
+.call-card--emergency {
+  border-color: var(--bad);
+}
+
+/* ----- Medicines ----- */
+.reminder--medicine {
+  border-color: var(--turquoise);
+}
+
+.reminder--medicine .reminder__label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.reminder__dose,
+.plan__dose {
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.pill-mark {
+  display: inline-grid;
+  vertical-align: middle;
+  color: var(--turquoise);
+  margin-right: 0.35rem;
+}
+
+.medicine-switch {
+  margin-bottom: 0.5rem;
+}
+
+/* ----- Extra contrast (Settings → Hearing and eyesight) ----- */
+html[data-contrast="high"] {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --ink: #000000;
+  --ink-soft: #1b1b1b;
+  --line: #000000;
+  --accent: #005c5b;
+  --accent-dark: #003f3e;
+  --mint: #c9f0e0;
+}
+
+html[data-contrast="high"] .panel,
+html[data-contrast="high"] .settings-tile,
+html[data-contrast="high"] .contact-row,
+html[data-contrast="high"] input,
+html[data-contrast="high"] select {
+  border-width: 3px;
+}
+
+html[data-contrast="high"] .nav {
+  background: #000000;
+}
+
+html[data-contrast="high"] a {
+  text-decoration-thickness: 2px;
+}
+
+.login__form input,
+.contact-form input {
+  width: 100%;
+  min-width: 0;
+}
+
+.password input {
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .login {
+    padding: 1rem 0.75rem;
+  }
+  .login__card {
+    padding: 1.5rem 1.1rem;
+  }
+  .login__title {
+    font-size: 1.8rem;
+  }
 }

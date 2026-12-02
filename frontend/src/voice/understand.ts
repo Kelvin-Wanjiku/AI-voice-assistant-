@@ -21,3 +21,16 @@ export function reminderAnswer(heard: string, morning: boolean): ReminderAnswer 
 export function wantsQuiet(heard: string): boolean {
   return /^(stop|stop talking|be quiet|quiet|shush|shh|that's enough|enough|never mind|nevermind|cancel)\b/.test(clean(heard));
 }
+
+export type MedicineAnswer = "taken" | "later" | "skip" | null;
+
+/** Answers to "time for your tablet" / "have you taken it?". */
+export function medicineAnswer(heard: string): MedicineAnswer {
+  const t = clean(heard);
+  if (!t) return null;
+  if (/\b(not yet|later|in a (minute|bit|while)|in (ten|10|five|5) |remind me|give me|hang on|soon)\b/.test(t)) return "later";
+  if (/\b(skip|not today|no more today|leave it|i won't|i will not|don't need)\b/.test(t)) return "skip";
+  if (/\b(taken|took|had it|had them|done|just did|yes|yeah|yep|i have|i did|all done|swallowed)\b/.test(t)) return "taken";
+  if (/^(no|nope)\b/.test(t)) return "later";
+  return null;
+}

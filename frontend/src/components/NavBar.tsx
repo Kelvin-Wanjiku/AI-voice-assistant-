@@ -1,11 +1,11 @@
 import { NavLink } from "react-router-dom";
-import { ChatIcon, DayIcon, HomeIcon, PersonIcon } from "./Icons";
+import { ChatIcon, DayIcon, GearIcon, HomeIcon } from "./Icons";
 
 const LINKS = [
   { to: "/", label: "Home", Icon: HomeIcon },
   { to: "/chat", label: "Chat", Icon: ChatIcon },
   { to: "/my-day", label: "My day", Icon: DayIcon },
-  { to: "/about-me", label: "About me", Icon: PersonIcon },
+  { to: "/settings", label: "Settings", Icon: GearIcon },
 ];
 
 export default function NavBar() {
@@ -16,7 +16,7 @@ export default function NavBar() {
         {LINKS.map(({ to, label, Icon }) => (
           <li key={to}>
             {/* NavLink marks the current screen, so it can be highlighted */}
-            <NavLink to={to} end className="nav__link">
+            <NavLink to={to} end={to !== "/settings"} className="nav__link">
               <Icon />
               <span>{label}</span>
             </NavLink>

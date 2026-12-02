@@ -11,7 +11,8 @@ import { useMilo } from "../data/MiloDataContext";
 import type { Reminder } from "../types";
 import { chime } from "../utils/chime";
 import { displayTime } from "../utils/time";
-import { reminderAnswer } from "../voice/understand";
+import { medicineAnswer, reminderAnswer } from "../voice/understand";
+import { PillIcon } from "./Icons";
 import { useVoice } from "../voice/VoiceContext";
 
 const CHECK_EVERY_MS = 30_000;
@@ -32,7 +33,7 @@ const keyOf = (r: Reminder) => `${r.plan_id}|${r.date}|${r.time ?? "morning"}`;
 
 export default function ReminderBanner() {
   const { plansVersion, plansChanged, sendMessage, profile } = useMilo();
-  const { announce, phase, started } = useVoice();
+  const { announce, phase, started, stopTalking } = useVoice();
   const announced = useRef(new Set<string>());
   const navigate = useNavigate();
   const [due, setDue] = useState<Reminder[]>([]);
@@ -64,11 +65,15 @@ export default function ReminderBanner() {
     };
   }, [check, plansVersion]);
 
-  // Timed reminders come first; the morning ones are shown together in one card.
-  const timed = due.filter((r) => r.kind === "timed");
+  // Medicines first, then timed reminders; the morning ones are shown together in one card.
+  const timed = [
+    ...due.filter((r) => r.kind === "medication" || r.kind === "medication_check"),
+    ...due.filter((r) => r.kind === "timed"),
+  ];
   const morning = due.filter((r) => r.kind === "morning");
   const showing: Reminder[] = timed.length ? [timed[0]] : morning;
-  const answer = async (action: "ok" | "snooze" | "done", minutes = 10) => {
+  const answer = async (action: "ok" | "snooze" | "done", minutes = 10, byVoice = false) => {
+    if (!byVoice) stopTalking(); // pressed a button: no need to finish reading the reminder out
     setBusy(true);
     try {
       await Promise.all(showing.map((r) => api.answerReminder(r, action, minutes)));
@@ -96,23 +101,58 @@ export default function ReminderBanner() {
     if (!showing.length || !started || phase !== "idle" || announced.current.has(showingKey)) return;
     const name = profile.name ? `, ${profile.name}` : "";
     const first = showing[0];
+    const medicine = `${first.title}${first.dose ? `, ${first.dose}` : ""}`;
     const text =
-      first.kind === "morning"
+      first.kind === "medication"
+        ? `${profile.name ? `${profile.name}, it's` : "It's"} time for your ${medicine}. Say taken when you've had it, or later.`
+        : first.kind === "medication_check"
+          ? `${profile.name ? `${profile.name}, have` : "Have"} you taken your ${first.title} yet? Say yes, not yet, or skip it today.`
+          : first.kind === "morning"
         ? `Good morning${name}. Today you've got ${listText(showing.map((r) => r.title))}, with no time set yet. ` +
           `Would you like me to suggest a good time?`
         : `Just a reminder${name}. ${first.title} is at ${first.time}, ${whenText(first)}` +
           `${first.place ? `, at ${first.place}` : ""}. You can say okay, later, or done.`;
     void announce(text, (heard) => {
+      if (first.kind === "medication" || first.kind === "medication_check") {
+        const med = medicineAnswer(heard);
+        if (med === "taken") void answer("done", 10, true);
+        else if (med === "later") void answer("snooze", 10, true);
+        else if (med === "skip") void answer("ok", 10, true);
+        return med !== null;
+      }
       const said = reminderAnswer(heard, first.kind === "morning");
       if (said === "ask") void askForATime();
-      else if (said === "snooze") void answer("snooze", first.kind === "morning" ? 60 : 10);
-      else if (said) void answer(said);
+      else if (said === "snooze") void answer("snooze", first.kind === "morning" ? 60 : 10, true);
+      else if (said) void answer(said, 10, true);
       return said !== null; // anything else goes to Milo as a normal question
     }).then((done) => done && announced.current.add(showingKey));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showingKey, started, phase]);
 
   if (!showing.length) return null;
+
+  const r0 = showing[0];
+  if (r0.kind === "medication" || r0.kind === "medication_check") {
+    const check = r0.kind === "medication_check";
+    return (
+      <div className="reminder reminder--medicine" role="alertdialog" aria-labelledby="reminder-title" aria-describedby="reminder-when">
+        <p className="reminder__label"><PillIcon /> {check ? "Did you take it?" : "Time for your medicine"}</p>
+        <p id="reminder-title" className="reminder__title">
+          {r0.title}
+          {r0.dose && <span className="reminder__dose"> · {r0.dose}</span>}
+        </p>
+        <p id="reminder-when" className="reminder__when">
+          {check ? `It was due at ${displayTime(r0.time!)}.` : `At ${displayTime(r0.time!)}.`}
+        </p>
+        <div className="reminder__buttons">
+          <button className="button" onClick={() => answer("done")} disabled={busy}>Taken</button>
+          <button className="button button--quiet" onClick={() => answer("snooze", 10)} disabled={busy}>Remind me in 10 minutes</button>
+          <button className="button button--quiet" onClick={() => answer("ok")} disabled={busy}>{check ? "Skip today" : "OK"}</button>
+        </div>
+        {due.length > 1 && <p className="reminder__more">{due.length - 1} more after this</p>}
+      </div>
+    );
+  }
 
   if (showing[0].kind === "morning") {
     return (

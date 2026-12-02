@@ -7,8 +7,11 @@
 //  - nothing is sent if no speech was heard at all (that's when Whisper tends to imagine words).
 // Without a Groq key, the browser's own speech recognition is used instead (Chrome and Edge).
 
+import { miloFetch } from "../auth/session";
+
 export interface ListenOptions {
   waitForSpeechMs: number; // give up if nothing is said within this time
+  endPauseMs?: number; // this much quiet = they've finished (Settings: "How long Milo waits")
   onLevel?: (level: number) => void; // 0–1, for the moving ring around the button
   onSpeechStart?: () => void;
   onRecorded?: () => void; // finished recording; now working out the words
@@ -130,7 +133,7 @@ function record(stream: MediaStream, options: ListenOptions): Promise<Blob | nul
         return;
       }
       silenceMs = level > Math.max(noise * 2, 0.008) ? 0 : silenceMs + FRAME_MS;
-      if (silenceMs >= END_SILENCE_MS || elapsed >= MAX_SPEECH_MS) finish(true);
+      if (silenceMs >= (options.endPauseMs ?? END_SILENCE_MS) || elapsed >= MAX_SPEECH_MS) finish(true);
     }, FRAME_MS);
 
     recorder.start(250);
@@ -143,7 +146,7 @@ async function sendToWhisper(recording: Blob, options: ListenOptions): Promise<H
   form.append("audio", recording, `speech.${ext}`);
   let res: Response;
   try {
-    res = await fetch("/api/voice/listen", { method: "POST", body: form, signal: options.cancel });
+    res = await miloFetch("/api/voice/listen", { method: "POST", body: form, signal: options.cancel });
   } catch {
     return { text: "", problem: "I can't reach Milo's backend. Is it running?" };
   }

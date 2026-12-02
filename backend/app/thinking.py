@@ -13,6 +13,7 @@ While this runs, `progress` tells the chat route what's happening, so it can say
 "Let me just check the weather for you" if the answer takes a few seconds.
 """
 
+import contextvars
 import json
 import logging
 import re
@@ -95,7 +96,7 @@ def _run_lookups(calls: list[tuple[str, str]], ctx: Context, done: set[str], lim
         if key in done:
             continue  # don't repeat an identical look-up
         done.add(key)
-        jobs.append(_tool_pool.submit(run_tool, name, args, ctx))
+        jobs.append(_tool_pool.submit(contextvars.copy_context().run, run_tool, name, args, ctx))
         if len(jobs) >= limit:
             break
     return [job.result() for job in jobs]

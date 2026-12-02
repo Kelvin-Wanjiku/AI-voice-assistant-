@@ -2,6 +2,7 @@
 
 from datetime import date
 
+from app import memory_store as store
 from app import planner
 from app.db import get_session_factory
 from app.planner import PlanProblem
@@ -53,7 +54,7 @@ def add(args: dict) -> tuple[str, str]:
         view, clashes = planner.add_plan(
             db, str(args.get("title") or ""), day, time, _int_or_none(args.get("duration_minutes")),
             args.get("note"), str(args.get("repeat") or "none"), _int_or_none(remind), source="chat", today=today,
-            place=args.get("place"),
+            place=args.get("place"), kind=str(args.get("kind") or "plan"), dose=args.get("dose"),
         )
     if view.merged:
         text = f"{view.merged} Now (local time): {planner.describe(view, today)}.{_clash_text(clashes, today)}"
@@ -78,6 +79,8 @@ def change(args: dict) -> tuple[str, str]:
             changes[key] = _int_or_none(args.get(key))
     if "note" in args:
         changes["note"] = args.get("note") or None
+    if "dose" in args:
+        changes["dose"] = args.get("dose") or None
     if "place" in args:
         changes["place"] = (args.get("place") or "").strip()[:120] or None
     if args.get("repeat"):
@@ -139,3 +142,47 @@ def set_chat_times(args: dict) -> tuple[str, str]:
         except (proactive.SettingProblem, ValueError) as exc:
             raise PlanProblem(str(exc)) from exc
     return "Changed when Milo starts a chat", "Saved. Now: " + proactive.describe_settings(settings)
+
+
+# ---------------------------------------------------------------- contacts (Phase 9)
+def _find_contact(db, who: str):
+    from app.routes.account import list_contacts
+
+    wanted = " ".join(str(who or "").lower().split())
+    contacts = list_contacts(db)
+    if wanted in ("emergency", "help", "emergency contact"):
+        return next((c for c in contacts if c.emergency), None), contacts
+    for c in contacts:
+        if wanted and (wanted in c.name.lower() or wanted == c.relation.lower() or c.relation.lower() in wanted.split()):
+            return c, contacts
+    return None, contacts
+
+
+def see_contacts(args: dict) -> tuple[str, str]:
+    from app.routes.account import list_contacts
+
+    with get_session_factory()() as db:
+        contacts = list_contacts(db)
+        number = store.get_profile(db).emergency_number or "112"
+    if not contacts:
+        return "Checked your contacts", f"No contacts saved yet (they can add them in Settings). Emergency number: {number}."
+    lines = [f"{c.name}" + (f" ({c.relation})" if c.relation else "") + (" [emergency contact]" if c.emergency else "") for c in contacts]
+    return "Checked your contacts", "Contacts: " + "; ".join(lines) + f". Emergency number: {number}."
+
+
+def call_contact(args: dict) -> tuple[str, str, dict | None]:
+    """Offers a big "Call" button on screen. Milo never phones anyone by itself."""
+    who = str(args.get("who") or "")
+    with get_session_factory()() as db:
+        if who.strip().lower() in ("112", "999", "911", "ambulance", "emergency services", "police", "fire"):
+            number = store.get_profile(db).emergency_number or "112"
+            return ("Ready to call the emergency number",
+                    f"A big button to call {number} is now on the screen. Tell them to press it, or call {number} on any phone.",
+                    {"type": "call", "name": "Emergency services", "phone": number, "emergency": True})
+        contact, contacts = _find_contact(db, who)
+    if contact is None:
+        names = ", ".join(c.name for c in contacts) or "none saved yet"
+        return "Looked for a contact", f"No contact matches '{who}'. Saved contacts: {names}. They can add contacts in Settings.", None
+    return (f"Ready to call {contact.name}",
+            f"A big button to call {contact.name} ({contact.phone}) is now on the screen. Tell them to press it.",
+            {"type": "call", "name": contact.name, "phone": contact.phone, "emergency": False})

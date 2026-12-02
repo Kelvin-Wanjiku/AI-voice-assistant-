@@ -5,6 +5,7 @@
 import { useEffect } from "react";
 import { useVoice, type Phase } from "../voice/VoiceContext";
 import { MicIcon } from "./Icons";
+import { useComfort } from "../data/Comfort";
 
 const LABELS: Record<Phase, { main: string; hint: string }> = {
   idle: { main: "Talk to Milo", hint: "" },
@@ -18,6 +19,7 @@ const LABELS: Record<Phase, { main: string; hint: string }> = {
 export default function TalkButton({ big = false }: { big?: boolean }) {
   const { phase, level, heard, saying, notice, talk, stopTalking } = useVoice();
   const label = LABELS[phase];
+  const { comfort } = useComfort();
   const active = phase !== "idle";
 
   // The Escape key stops Milo talking or listening.
@@ -28,7 +30,7 @@ export default function TalkButton({ big = false }: { big?: boolean }) {
   }, [stopTalking]);
 
   const caption =
-    phase === "speaking" && saying
+    phase === "speaking" && saying && comfort.captions
       ? { who: "Milo", text: saying }
       : (phase === "understanding" || phase === "thinking") && heard
         ? { who: "You said", text: heard }

@@ -28,6 +28,7 @@ from app.models import FollowUp, Profile, SpokeUp
 from app.personality import PERSONA
 from app.tools import news, weather
 from app.tools.http import LookupFailed
+from app.users import user_id
 
 log = logging.getLogger("milo.proactive")
 
@@ -156,20 +157,20 @@ def add_follow_up(db: Session, about: str, question: str, ask_on: date) -> Follo
     about, question = " ".join(about.split())[:120], " ".join(question.split())[:200]
     if not about or not question:
         return None
-    same = db.scalars(select(FollowUp).where(FollowUp.asked_at.is_(None))).all()
+    same = db.scalars(select(FollowUp).where(FollowUp.user_id == user_id(), FollowUp.asked_at.is_(None))).all()
     for f in same:  # one open follow-up per subject
         if f.about.lower() == about.lower() or planner.similar_titles(f.about, about):
             f.question, f.ask_on = question, ask_on
             db.commit()
             return f
-    f = FollowUp(about=about, question=question, ask_on=ask_on)
+    f = FollowUp(user_id=user_id(), about=about, question=question, ask_on=ask_on)
     db.add(f)
     db.commit()
     return f
 
 
 def open_follow_ups(db: Session) -> list[FollowUp]:
-    return list(db.scalars(select(FollowUp).where(FollowUp.asked_at.is_(None)).order_by(FollowUp.ask_on)))
+    return list(db.scalars(select(FollowUp).where(FollowUp.user_id == user_id(), FollowUp.asked_at.is_(None)).order_by(FollowUp.ask_on)))
 
 
 # ---------------------------------------------------------------- deciding
@@ -181,14 +182,14 @@ class SpeakUp:
 
 
 def _done_today(db: Session, kind: str, day: date, key: str | None = None) -> int:
-    q = select(SpokeUp).where(SpokeUp.kind == kind, SpokeUp.day == day)
+    q = select(SpokeUp).where(SpokeUp.user_id == user_id(), SpokeUp.kind == kind, SpokeUp.day == day)
     if key is not None:
         q = q.where(SpokeUp.key == key)
     return len(db.scalars(q).all())
 
 
 def _last_spoke(db: Session) -> datetime | None:
-    last = db.scalars(select(SpokeUp).order_by(SpokeUp.at.desc()).limit(1)).first()
+    last = db.scalars(select(SpokeUp).where(SpokeUp.user_id == user_id()).order_by(SpokeUp.at.desc()).limit(1)).first()
     return last.at if last else None
 
 
@@ -243,7 +244,7 @@ def what_to_say(db: Session, idle_minutes: float, at: datetime | None = None) ->
         found = SpeakUp("quiet", _quiet(db, profile, at))
 
     if found:
-        db.add(SpokeUp(kind=found.kind, day=today, key=found.key, at=at, text=found.text[:1000]))
+        db.add(SpokeUp(user_id=user_id(), kind=found.kind, day=today, key=found.key, at=at, text=found.text[:1000]))
         if found.kind == "morning":
             _morning_covers_untimed_plans(db, today)
         db.commit()
@@ -313,7 +314,7 @@ def _morning(db: Session, profile: Profile, at: datetime) -> str:
 
 def _follow_up(db: Session, profile: Profile, at: datetime) -> SpeakUp | None:
     today = at.date()
-    db.execute(delete(FollowUp).where(FollowUp.asked_at.is_(None), FollowUp.ask_on < today - timedelta(days=FOLLOW_UPS_EXPIRE)))
+    db.execute(delete(FollowUp).where(FollowUp.user_id == user_id(), FollowUp.asked_at.is_(None), FollowUp.ask_on < today - timedelta(days=FOLLOW_UPS_EXPIRE)))
     due = [f for f in open_follow_ups(db) if f.ask_on <= today]
     if not due:
         return None

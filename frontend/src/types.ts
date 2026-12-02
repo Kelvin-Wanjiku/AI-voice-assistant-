@@ -42,6 +42,8 @@ export interface Plan {
   source: string;
   starts_on: string; // first day, for repeating plans
   place: string | null;
+  kind: "plan" | "medication";
+  dose: string | null;
 }
 
 /** What's needed to create or change a plan. */
@@ -51,6 +53,8 @@ export interface PlanInput {
   time: string | null;
   note: string | null;
   place: string | null;
+  kind?: "plan" | "medication";
+  dose?: string | null;
   repeat: Plan["repeat"];
   remind_before: number | null;
 }
@@ -62,7 +66,8 @@ export interface Reminder {
   time: string | null; // null: a plan with no time, reminded in the morning
   minutes_until: number;
   place: string | null;
-  kind: "timed" | "morning";
+  kind: "timed" | "morning" | "medication" | "medication_check";
+  dose?: string | null;
 }
 
 /** A small line under one of Milo's replies, saying what changed in its memory. */
@@ -131,4 +136,21 @@ export interface FollowUp {
   about: string;
   question: string;
   ask_on: string;
+}
+
+/** Someone to call with one press (Phase 9). */
+export interface Contact {
+  id: string;
+  name: string;
+  relation: string;
+  phone: string;
+  emergency: boolean;
+}
+
+/** Milo asked for a big call button (it never phones by itself). */
+export interface CallAction {
+  type: "call";
+  name: string;
+  phone: string;
+  emergency: boolean;
 }

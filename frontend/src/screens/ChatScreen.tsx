@@ -90,7 +90,7 @@ export default function ChatScreen() {
                   </li>
                 ))}
                 <li className="note note--hint">
-                  <Link to="/about-me">See everything Milo remembers</Link>
+                  <Link to="/settings/about-me">See everything Milo remembers</Link>
                 </li>
               </ul>
             )}

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchNews, fetchUpcoming, fetchWeather } from "../api";
+import HelpPanel from "../components/HelpPanel";
+import { PillIcon } from "../components/Icons";
 import TalkButton from "../components/TalkButton";
 import { useMilo } from "../data/MiloDataContext";
 import type { Headline, Plan, Weather } from "../types";
@@ -61,8 +63,11 @@ export default function HomeScreen() {
       </h1>
       <p className="screen__lead">{longDate()}</p>
 
-      {/* The main action. In Phase 7 this button starts listening straight away. */}
+      {/* The main action: press and talk. */}
       <TalkButton big />
+
+      {/* Get help, and one-press calls to family */}
+      <HelpPanel />
 
       <section className="panel" aria-labelledby="weather-heading" aria-live="polite">
         <h2 id="weather-heading" className="panel__title">
@@ -70,7 +75,7 @@ export default function HomeScreen() {
         </h2>
         {!profile.town ? (
           <p>
-            <Link to="/about-me" className="text-link">Add your town</Link> to see the weather here.
+            <Link to="/settings/about-me" className="text-link">Add your town</Link> to see the weather here.
           </p>
         ) : weather.state === "loading" ? (
           <p>Checking the weather…</p>
@@ -105,7 +110,10 @@ export default function HomeScreen() {
                   {dayLabel(p.date)}
                   {p.time ? `, ${displayTime(p.time)}` : ""}
                 </span>
-                <span className="coming__what">{p.title}</span>
+                <span className="coming__what">
+                  {p.kind === "medication" && <PillIcon />} {p.title}
+                  {p.dose ? ` (${p.dose})` : ""}
+                </span>
               </li>
             ))}
           </ul>

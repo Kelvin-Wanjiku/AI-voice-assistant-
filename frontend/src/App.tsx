@@ -5,7 +5,8 @@ import MiloSays from "./components/MiloSays";
 import ReminderBanner from "./components/ReminderBanner";
 import StartMilo from "./components/StartMilo";
 import TalkButton from "./components/TalkButton";
-import AboutMeScreen from "./screens/AboutMeScreen";
+import SettingsScreen from "./screens/SettingsScreen";
+import CallCard from "./components/CallCard";
 import ChatScreen from "./screens/ChatScreen";
 import HomeScreen from "./screens/HomeScreen";
 import MyDayScreen from "./screens/MyDayScreen";
@@ -14,7 +15,7 @@ const TITLES: Record<string, string> = {
   "/": "Home",
   "/chat": "Chat",
   "/my-day": "My day",
-  "/about-me": "About me",
+  "/settings": "Settings",
 };
 
 export default function App() {
@@ -25,7 +26,7 @@ export default function App() {
   // and move keyboard/screen-reader focus to the new screen's heading.
   // (Not on the very first load, so the first Tab press still reaches the menu.)
   useEffect(() => {
-    document.title = `${TITLES[pathname] ?? "Milo"} · Milo`;
+    document.title = `${TITLES[pathname] ?? (pathname.startsWith("/settings") ? "Settings" : "Milo")} · Milo`;
     if (previousPath.current === pathname) return;
     previousPath.current = pathname;
     window.scrollTo(0, 0);
@@ -37,12 +38,16 @@ export default function App() {
       <NavBar />
       <ReminderBanner />
       <MiloSays />
+      <CallCard />
       <main className="screen">
         <Routes>
           <Route path="/" element={<HomeScreen />} />
           <Route path="/chat" element={<ChatScreen />} />
           <Route path="/my-day" element={<MyDayScreen />} />
-          <Route path="/about-me" element={<AboutMeScreen />} />
+          <Route path="/settings" element={<SettingsScreen />} />
+          <Route path="/settings/:section" element={<SettingsScreen />} />
+          {/* The old address, from before Settings existed */}
+          <Route path="/about-me" element={<Navigate to="/settings/about-me" replace />} />
           {/* Any unknown address goes back to Home */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

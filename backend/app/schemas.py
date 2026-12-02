@@ -74,6 +74,7 @@ class ChatResponse(BaseModel):
     memory: MemoryChanges = MemoryChanges()
     lookups: list[Lookup] = []
     plans_changed: bool = False  # Milo added, moved or removed something on My day
+    actions: list[dict] = []  # things for the screen to do, like a big "Call Anna" button (Phase 9)
 
 
 class WeatherOut(BaseModel):
@@ -106,6 +107,8 @@ class PlanOut(BaseModel):
     source: str
     starts_on: str  # first date, for repeating plans ("YYYY-MM-DD")
     place: str | None = None
+    kind: str = "plan"  # "plan" or "medication" (Phase 9)
+    dose: str | None = None
 
 
 class PlanIn(BaseModel):
@@ -115,6 +118,8 @@ class PlanIn(BaseModel):
     duration_minutes: int | None = None
     note: str | None = Field(default=None, max_length=200)
     place: str | None = Field(default=None, max_length=120)
+    kind: str = Field(default="plan", pattern="^(plan|medication)$")
+    dose: str | None = Field(default=None, max_length=80)
     repeat: str = "none"
     remind_before: int | None = -1  # minutes before; null = no reminder; -1 = the person's default
 
@@ -126,6 +131,8 @@ class PlanChange(BaseModel):
     duration_minutes: int | None = None
     note: str | None = Field(default=None, max_length=200)
     place: str | None = Field(default=None, max_length=120)
+    kind: str | None = Field(default=None, pattern="^(plan|medication)$")
+    dose: str | None = Field(default=None, max_length=80)
     repeat: str | None = None
     remind_before: int | None = None
 
@@ -148,7 +155,8 @@ class ReminderOut(BaseModel):
     time: str | None  # None for the morning reminder about a plan with no time
     minutes_until: int
     place: str | None = None
-    kind: str = "timed"  # "timed" or "morning"
+    kind: str = "timed"  # "timed", "morning", "medication" or "medication_check"
+    dose: str | None = None
 
 
 class ReminderAnswer(BaseModel):

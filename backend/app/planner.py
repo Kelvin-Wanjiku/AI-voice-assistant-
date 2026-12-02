@@ -11,7 +11,9 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import and_, delete, or_, select
 from sqlalchemy.orm import Session
 
-from app.models import Plan, PlanDay, Profile
+from app import memory_store as store
+from app.models import Plan, PlanDay
+from app.users import user_id
 
 REPEATS = ("none", "daily", "weekly")
 DEFAULT_REMINDER = 15  # minutes before, for plans with a time, unless the person chose another default
@@ -98,8 +100,8 @@ def say_day(d: date, today: date) -> str:
 # ---------------------------------------------------------------- the person's default reminder
 def default_reminder(db: Session) -> int | None:
     """Minutes before, or None for "no reminder"."""
-    profile = db.get(Profile, 1)
-    stored = profile.default_reminder if profile else None
+    profile = store.get_profile(db)
+    stored = profile.default_reminder
     if stored is None:
         return DEFAULT_REMINDER
     return None if stored == NO_REMINDER_SETTING else stored
@@ -111,15 +113,12 @@ def set_default_reminder(db: Session, minutes: int | None, update_existing: bool
     if minutes is not None and not 0 <= minutes <= 24 * 60:
         raise PlanProblem("A reminder can be at the time, or up to a day before.")
     old = default_reminder(db)
-    profile = db.get(Profile, 1)
-    if profile is None:
-        profile = Profile(id=1, name="", memory_enabled=True)
-        db.add(profile)
+    profile = store.get_profile(db)
     profile.default_reminder = NO_REMINDER_SETTING if minutes is None else minutes
     changed = 0
     if update_existing and old != minutes:
         today = now().date()
-        for plan in db.scalars(select(Plan).where(Plan.time.is_not(None))):
+        for plan in db.scalars(select(Plan).where(Plan.user_id == user_id(), Plan.time.is_not(None))):
             still_ahead = plan.repeat != "none" or plan.day >= today
             if still_ahead and plan.remind_before == old:
                 plan.remind_before = minutes
@@ -133,8 +132,8 @@ DEFAULT_MORNING = "09:00"
 
 def morning_time(db: Session) -> str | None:
     """When to remind about plans with no time: "HH:MM", or None when switched off."""
-    profile = db.get(Profile, 1)
-    stored = profile.morning_time if profile else None
+    profile = store.get_profile(db)
+    stored = profile.morning_time
     if not stored:
         return DEFAULT_MORNING
     return None if stored == "off" else stored
@@ -142,10 +141,7 @@ def morning_time(db: Session) -> str | None:
 
 def set_morning_time(db: Session, value: str | None) -> str | None:
     """value: "HH:MM", or None for off."""
-    profile = db.get(Profile, 1)
-    if profile is None:
-        profile = Profile(id=1, name="", memory_enabled=True)
-        db.add(profile)
+    profile = store.get_profile(db)
     profile.morning_time = parse_time(value) if value else "off"
     db.commit()
     return morning_time(db)
@@ -169,6 +165,8 @@ class PlanView:
     starts_on: date  # first date (for repeating plans)
     place: str | None = None
     merged: str = ""  # set when adding filled in an existing plan instead of making a new one
+    kind: str = "plan"  # "plan" or "medication"
+    dose: str | None = None  # for medication, e.g. "one tablet"
 
 
 def occurs_on(plan: Plan, day: date) -> bool:
@@ -186,6 +184,7 @@ def _view(plan: Plan, day: date, state: PlanDay | None) -> PlanView:
         id=plan.id, title=plan.title, day=day, time=plan.time, duration_minutes=plan.duration_minutes,
         note=plan.note, repeat=plan.repeat, remind_before=plan.remind_before,
         done=bool(state and state.done), source=plan.source, starts_on=plan.day, place=plan.place,
+        kind=plan.kind or "plan", dose=plan.dose,
     )
 
 
@@ -195,7 +194,7 @@ def _sort_key(v: PlanView):
 
 def plans_on(db: Session, day: date) -> list[PlanView]:
     candidates = db.scalars(
-        select(Plan).where(or_(Plan.day == day, and_(Plan.repeat != "none", Plan.day <= day)))
+        select(Plan).where(Plan.user_id == user_id(), or_(Plan.day == day, and_(Plan.repeat != "none", Plan.day <= day)))
     ).all()
     states = {s.plan_id: s for s in db.scalars(select(PlanDay).where(PlanDay.day == day))}
     return sorted((_view(p, day, states.get(p.id)) for p in candidates if occurs_on(p, day)), key=_sort_key)
@@ -207,7 +206,7 @@ def plans_between(db: Session, first: date, days: int) -> dict[date, list[PlanVi
 
 def get_plan(db: Session, plan_id: str) -> Plan:
     plan = db.get(Plan, plan_id)
-    if plan is None:
+    if plan is None or plan.user_id != user_id():
         raise PlanProblem("That plan isn't there any more.")
     return plan
 
@@ -285,6 +284,7 @@ def add_plan(
     db: Session, title: str, day: date, time: str | None = None, duration_minutes: int | None = None,
     note: str | None = None, repeat: str = "none", remind_before: int | None = USE_DEFAULT,
     source: str = "added", today: date | None = None, place: str | None = None,
+    kind: str = "plan", dose: str | None = None,
 ) -> tuple[PlanView, list[PlanView]]:
     """Save a new plan. Returns it with any clashes (it's saved anyway: the person decides).
     remind_before=USE_DEFAULT uses the person's default reminder.
@@ -292,15 +292,17 @@ def add_plan(
     If a plan with a similar name is already on that day, it's completed instead of duplicated:
     a missing time, place or note is filled in. (The returned view's `merged` says so.)"""
     today = today or now().date()
+    kind = "medication" if kind == "medication" else "plan"
     if remind_before == USE_DEFAULT:
-        remind_before = default_reminder(db)
+        # Medication: remind at the time itself (taking it early isn't the idea).
+        remind_before = 0 if kind == "medication" else default_reminder(db)
     title, repeat = _check(title, repeat, duration_minutes, remind_before)
     if day < today and repeat == "none":
         raise PlanProblem(f"{day.strftime('%A %d %B')} has already passed.")
-    place, note = _clean(place, 120), _clean(note, 200)
+    place, note, dose = _clean(place, 120), _clean(note, 200), _clean(dose, 80)
 
     for existing in plans_on(db, day):
-        if existing.repeat != repeat or not similar_titles(existing.title, title):
+        if existing.repeat != repeat or existing.kind != kind or not similar_titles(existing.title, title):
             continue
         if time and existing.time and existing.time != time:
             continue  # same name, different time: probably two different things
@@ -331,8 +333,9 @@ def add_plan(
 
     found = clashes(db, day, time, duration_minutes)
     plan = Plan(
-        title=title, day=day, time=time, duration_minutes=duration_minutes, note=note, place=place,
+        user_id=user_id(), title=title, day=day, time=time, duration_minutes=duration_minutes, note=note, place=place,
         repeat=repeat, remind_before=remind_before if time else None, source=source,
+        kind=kind if kind == "medication" else None, dose=dose,
     )
     db.add(plan)
     db.commit()
@@ -344,7 +347,9 @@ def update_plan(db: Session, plan_id: str, **changes) -> tuple[PlanView, list[Pl
     plan = get_plan(db, plan_id)
     if changes.get("remind_before") == USE_DEFAULT:
         changes["remind_before"] = default_reminder(db)
-    for key in ("title", "day", "time", "duration_minutes", "note", "place", "repeat", "remind_before"):
+    if "kind" in changes:
+        changes["kind"] = "medication" if changes["kind"] == "medication" else None
+    for key in ("title", "day", "time", "duration_minutes", "note", "place", "repeat", "remind_before", "kind", "dose"):
         if key in changes:
             setattr(plan, key, changes[key])
     plan.title, plan.repeat = _check(plan.title, plan.repeat, plan.duration_minutes, plan.remind_before)
@@ -401,7 +406,8 @@ class Due:
     time: str | None  # None for a plan with no time (the morning reminder)
     minutes_until: int  # negative when it has already started; 0 for the morning reminder
     place: str | None = None
-    kind: str = "timed"  # "timed" or "morning"
+    kind: str = "timed"  # "timed", "morning", "medication" or "medication_check" ("have you taken it?")
+    dose: str | None = None
 
 
 def due_reminders(db: Session, at: datetime | None = None) -> list[Due]:
@@ -413,6 +419,9 @@ def due_reminders(db: Session, at: datetime | None = None) -> list[Due]:
     due = []
     for view in plans_on(db, today):
         state = states.get(view.id)
+        if view.kind == "medication" and view.time and not view.done:
+            _medication_due(view, state, at, due)
+            continue
         if view.done or (state and state.reminded):
             continue
         if state and state.snooze_until and state.snooze_until > at:
@@ -430,21 +439,46 @@ def due_reminders(db: Session, at: datetime | None = None) -> list[Due]:
     return sorted(due, key=lambda d: (d.time is not None, d.time or ""))
 
 
+MEDICATION_GRACE = 120  # minutes after the time that the medication reminder still shows
+MEDICATION_CHECK_AFTER = 30  # minutes after the time: "have you taken it?" (if not ticked off)
+MEDICATION_CHECK_UNTIL = 180
+
+
+def _medication_due(view: PlanView, state: PlanDay | None, at: datetime, due: list) -> None:
+    if state and state.snooze_until and state.snooze_until > at:
+        return
+    starts = datetime.combine(at.date(), datetime.strptime(view.time, "%H:%M").time())
+    minutes = round((starts - at).total_seconds() / 60)
+    if not (state and state.reminded):
+        before = timedelta(minutes=view.remind_before or 0)
+        if view.remind_before is not None and starts - before <= at <= starts + timedelta(minutes=MEDICATION_GRACE):
+            due.append(Due(view.id, at.date(), view.title, view.time, minutes, view.place, kind="medication", dose=view.dose))
+    elif not state.rechecked and starts + timedelta(minutes=MEDICATION_CHECK_AFTER) <= at <= starts + timedelta(minutes=MEDICATION_CHECK_UNTIL):
+        due.append(Due(view.id, at.date(), view.title, view.time, minutes, view.place, kind="medication_check", dose=view.dose))
+
+
 def answer_reminder(db: Session, plan_id: str, day: date, action: str, snooze_minutes: int = 10, at: datetime | None = None) -> None:
     """action: "ok" (seen it), "snooze" (remind again later) or "done"."""
     get_plan(db, plan_id)
     state = _state(db, plan_id, day)
     if action == "snooze":
-        state.reminded = False
+        # (Already reminded = a medication check: keep that, just ask again later.)
+        state.reminded = bool(state.reminded) and _is_medication(db, plan_id)
         state.snooze_until = (at or now()) + timedelta(minutes=max(1, min(snooze_minutes, 240)))
     elif action == "done":
         state.done = True
         state.reminded = True
     elif action == "ok":
+        if state.reminded:
+            state.rechecked = True  # "OK" to "have you taken it?": don't ask again today
         state.reminded = True
     else:
         raise PlanProblem("Unknown reminder answer.")
     db.commit()
+
+
+def _is_medication(db: Session, plan_id: str) -> bool:
+    return (get_plan(db, plan_id).kind or "") == "medication"
 
 
 # ---------------------------------------------------------------- for Milo to read
@@ -469,6 +503,8 @@ def describe(view: PlanView, today: date, with_id: bool = True) -> str:
         extras.append(view.note)
     if view.done:
         extras.append("done")
+    if view.kind == "medication":
+        extras = [f"medication{', ' + view.dose if view.dose else ''}"] + [e if e != "done" else "taken" for e in extras]
     text = f"{when}: {view.title}" + (f" ({'; '.join(extras)})" if extras else "")
     return f"[id={view.id}] {text}" if with_id else text
 

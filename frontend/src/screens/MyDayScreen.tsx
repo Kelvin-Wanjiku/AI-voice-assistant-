@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import * as api from "../api";
+import { PillIcon } from "../components/Icons";
 import PlanForm from "../components/PlanForm";
 import { useMilo } from "../data/MiloDataContext";
 import type { Plan, PlanInput } from "../types";
@@ -104,6 +105,8 @@ export default function MyDayScreen() {
         time: removed.time,
         note: removed.note,
         place: removed.place,
+        kind: removed.kind,
+        dose: removed.dose,
         repeat: removed.repeat,
         remind_before: removed.remind_before,
       });
@@ -163,7 +166,11 @@ export default function MyDayScreen() {
                 <li key={p.id} className={`plan__item ${p.done ? "plan__item--done" : ""}`}>
                   <span className="plan__time">{p.time ? displayTime(p.time) : "Any time"}</span>
                   <div className="plan__body">
-                    <p className="plan__title">{p.title}</p>
+                    <p className="plan__title">
+                      {p.kind === "medication" && <span className="pill-mark" aria-label="Medicine"><PillIcon /></span>}
+                      {p.title}
+                      {p.dose && <span className="plan__dose"> · {p.dose}</span>}
+                    </p>
                     {p.place && <p className="plan__place">At {p.place}</p>}
                     {p.note && <p className="plan__note">{p.note}</p>}
                     <p className="plan__meta">
@@ -179,7 +186,7 @@ export default function MyDayScreen() {
                   </div>
                   <label className="check">
                     <input type="checkbox" checked={p.done} onChange={() => onToggle(p)} />
-                    <span>Done</span>
+                    <span>{p.kind === "medication" ? "Taken" : "Done"}</span>
                   </label>
                 </li>
               ),

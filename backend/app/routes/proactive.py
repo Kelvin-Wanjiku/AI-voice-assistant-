@@ -84,8 +84,10 @@ def list_follow_ups(db: Session = Depends(get_db)):
 def forget_follow_up(follow_up_id: str, db: Session = Depends(get_db)):
     from app.models import FollowUp
 
+    from app.users import user_id
+
     f = db.get(FollowUp, follow_up_id)
-    if f is None:
+    if f is None or f.user_id != user_id():
         raise HTTPException(status_code=404, detail="Already gone.")
     db.delete(f)
     db.commit()

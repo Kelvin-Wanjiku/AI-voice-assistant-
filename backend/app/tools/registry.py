@@ -32,6 +32,7 @@ class ToolResult:
     sources: list[tuple[str, str]] = field(default_factory=list)  # (title, url)
     failed: bool = False
     changes_plans: bool = False  # the person's plans were changed, so My day should refresh
+    action: dict | None = None  # something for the screen to do, like showing a big "Call Anna" button
 
 
 def _fn(name: str, description: str, properties: dict, required: list[str] | None = None) -> dict:
@@ -85,7 +86,8 @@ def _all_specs() -> list[dict]:
 
 
 DATE_HELP = "The day: 'YYYY-MM-DD' (preferred), or 'today', 'tomorrow', or a weekday like 'thursday'."
-DIARY_TOOLS = {"see_plans", "add_plan", "change_plan", "remove_plan", "mark_done", "set_default_reminder", "set_chat_times"}
+DIARY_TOOLS = {"see_plans", "add_plan", "change_plan", "remove_plan", "mark_done", "set_default_reminder", "set_chat_times",
+               "see_contacts", "call_contact"}
 DIARY_CHANGES = DIARY_TOOLS - {"see_plans"}
 
 
@@ -101,6 +103,7 @@ def diary_specs() -> list[dict]:
             "add_plan",
             "Put something on the person's plans: an appointment, a visit, an activity, an event or a routine. "
             "For a public event (a match, concert, show, market), look up its date, time and place first. "
+            "For medication reminders use kind='medication' with the time(s) they take it. "
             "For a personal plan, ask for a missing day, time or place when it matters; if they don't know, add it without. "
             "If a similar plan is already on that day, its missing details are filled in instead of adding a second one.",
             {
@@ -110,6 +113,9 @@ def diary_specs() -> list[dict]:
                          "website or the news, convert it to their time zone first. Leave empty if there's no time."},
                 "duration_minutes": {"type": "integer", "description": "Only if they said how long."},
                 "place": {"type": "string", "description": "Where, if known: a venue, address or simply 'Anna's house'."},
+                "kind": {"type": "string", "enum": ["plan", "medication"],
+                         "description": "'medication' for tablets or medicine to take (usually repeat='daily'; one plan per time of day)."},
+                "dose": {"type": "string", "description": "For medication: how much, in their words, e.g. 'one tablet'. Never suggest a dose."},
                 "note": {"type": "string", "description": "A useful detail, e.g. 'bring the blood test results'."},
                 "repeat": {"type": "string", "enum": ["none", "daily", "weekly"], "description": "'daily' or 'weekly' only if they said it repeats."},
                 "remind_before": {"type": "integer", "description": "Only if they asked for a particular reminder: minutes before, 0 = at the time. "
@@ -142,6 +148,20 @@ def diary_specs() -> list[dict]:
                 "update_existing": {"type": "boolean", "description": "Also change existing plans (default true)."},
             },
             ["minutes_before"],
+        ),
+        _fn(
+            "see_contacts",
+            "List the person's saved contacts (family, friends, doctor) and their emergency number.",
+            {},
+        ),
+        _fn(
+            "call_contact",
+            "Put a big 'Call' button on the screen for one of their contacts, or for the emergency number. "
+            "Use when they ask to ring or call someone ('call my daughter', 'phone Anna'), or in an emergency "
+            "(who='emergency' for their emergency contact, who='112' for emergency services). Milo can't phone by itself: "
+            "the person presses the button.",
+            {"who": {"type": "string", "description": "A name or relation ('Anna', 'my daughter', 'doctor'), 'emergency' or '112'."}},
+            ["who"],
         ),
         _fn(
             "set_chat_times",
@@ -180,8 +200,14 @@ def run_diary(name: str, args: dict) -> ToolResult:
     action = {
         "see_plans": diary.see_plans, "add_plan": diary.add, "change_plan": diary.change,
         "remove_plan": diary.remove, "mark_done": diary.mark_done, "set_default_reminder": diary.set_default_reminder,
-        "set_chat_times": diary.set_chat_times,
+        "set_chat_times": diary.set_chat_times, "see_contacts": None, "call_contact": None,
     }[name]
+    if name == "see_contacts":
+        label, text = diary.see_contacts(args)
+        return ToolResult(label, text)
+    if name == "call_contact":
+        label, text, screen = diary.call_contact(args)
+        return ToolResult(label, text, action=screen)
     label, text = action(args)
     return ToolResult(label, text, changes_plans=name not in ("see_plans", "set_chat_times"))
 

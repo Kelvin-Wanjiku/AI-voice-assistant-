@@ -4,7 +4,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import * as api from "../api";
-import type { ChatMessage, Memory, MemoryChanges, MemoryNote, Profile } from "../types";
+import type { ChatMessage, Memory, MemoryChanges, MemoryNote, Profile, CallAction } from "../types";
 import { firstGreeting } from "./sampleData";
 
 type LoadState = "loading" | "ready" | "error";
@@ -41,6 +41,8 @@ interface MiloData {
   chatError: string | null;
   sendMessage: (text: string) => void;
   addMiloMessage: (text: string, kind: string) => void; // Milo speaking up by itself
+  callAction: CallAction | null; // a big "Call Sara" button Milo put up
+  setCallAction: (a: CallAction | null) => void;
   retryLastMessage: () => void;
   undoChatMemory: (messageId: string, memoryId: string) => Promise<void>;
 }
@@ -215,6 +217,7 @@ export function MiloDataProvider({ children }: { children: ReactNode }) {
     { id: "greeting", role: "assistant", content: firstGreeting },
   ]);
   const [thinking, setThinking] = useState(false);
+  const [callAction, setCallAction] = useState<CallAction | null>(null);
   const [chatError, setChatError] = useState<string | null>(null);
   // A copy of the conversation that is always up to date, for building the request.
   const messagesRef = useRef<ChatMessage[]>(messages);
@@ -241,10 +244,12 @@ export function MiloDataProvider({ children }: { children: ReactNode }) {
     try {
       // "Let me check" lines are for the person, not the AI, so they're left out of the history.
       const turns = messagesRef.current.filter((m) => !m.holding).map(({ role, content }) => ({ role, content }));
-      const { reply, memory, lookups, plans_changed } = await api.sendChatStream(turns, (text) => {
+      const { reply, memory, lookups, plans_changed, actions } = await api.sendChatStream(turns, (text) => {
         setConversation([...messagesRef.current, { id: newId(), role: "assistant", content: text, holding: true }]);
       });
       applyMemoryChanges(memory);
+      const call = actions?.find((a) => a.type === "call");
+      if (call) setCallAction(call);
       if (plans_changed) {
         plansChanged();
         api.fetchProfile().then(setProfile).catch(() => {}); // the default reminder may have changed
@@ -327,6 +332,8 @@ export function MiloDataProvider({ children }: { children: ReactNode }) {
         chatError,
         sendMessage,
         addMiloMessage,
+        callAction,
+        setCallAction,
         retryLastMessage,
         undoChatMemory,
       }}

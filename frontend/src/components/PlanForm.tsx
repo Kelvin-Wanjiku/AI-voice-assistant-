@@ -32,6 +32,8 @@ export default function PlanForm({ heading, saveLabel, start, defaultDate, defau
   const [reminder, setReminder] = useState<string>(String(start ? start.remind_before : defaultReminder));
   const [note, setNote] = useState(start?.note ?? "");
   const [place, setPlace] = useState(start?.place ?? "");
+  const [medicine, setMedicine] = useState(start?.kind === "medication");
+  const [dose, setDose] = useState(start?.dose ?? "");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -45,8 +47,11 @@ export default function PlanForm({ heading, saveLabel, start, defaultDate, defau
       time: time || null,
       note: note.trim() || null,
       place: place.trim() || null,
+      kind: medicine ? "medication" : "plan",
+      dose: medicine ? dose.trim() || null : null,
       repeat,
-      remind_before: time ? (reminder === "null" ? null : Number(reminder)) : null,
+      // A medicine is reminded at the time itself, unless a reminder was chosen.
+      remind_before: time ? (reminder === "null" ? null : medicine && !start && reminder === String(defaultReminder) ? 0 : Number(reminder)) : null,
     });
     setSaving(false);
     if (problem) setError(problem);
@@ -56,8 +61,28 @@ export default function PlanForm({ heading, saveLabel, start, defaultDate, defau
     <form className="panel add-form" onSubmit={onSubmit}>
       <h2 className="panel__title">{heading}</h2>
 
-      <label htmlFor="plan-title">What</label>
-      <input id="plan-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="For example, doctor's appointment" maxLength={120} autoFocus />
+      <label className="switch medicine-switch">
+        <input
+          type="checkbox"
+          checked={medicine}
+          onChange={(e) => {
+            setMedicine(e.target.checked);
+            if (e.target.checked && repeat === "none" && !start) setRepeat("daily");
+          }}
+        />
+        <span>This is a medicine to take</span>
+      </label>
+
+      <label htmlFor="plan-title">{medicine ? "Which medicine" : "What"}</label>
+      <input id="plan-title" value={title} onChange={(e) => setTitle(e.target.value)}
+        placeholder={medicine ? "For example, blood pressure tablet" : "For example, doctor's appointment"} maxLength={120} autoFocus />
+      {medicine && (
+        <>
+          <label htmlFor="plan-dose">How much (as written on the box)</label>
+          <input id="plan-dose" value={dose} onChange={(e) => setDose(e.target.value)} placeholder="For example, one tablet" maxLength={80} />
+          <p className="form-hint">One reminder per time of day. Taking it twice a day? Add it twice, with each time.</p>
+        </>
+      )}
 
       <div className="form-pair">
         <div>

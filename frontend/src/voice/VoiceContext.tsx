@@ -9,7 +9,9 @@ import { canListen, listen, useBrowserListening, waitForInterruption, type Heard
 import { speaker } from "./speaker";
 import { wantsQuiet } from "./understand";
 import { chime } from "../utils/chime";
+import { useComfort } from "../data/Comfort";
 import * as api from "../api";
+import { miloFetch } from "../auth/session";
 
 export type Phase = "idle" | "listening" | "hearing" | "understanding" | "thinking" | "speaking";
 
@@ -75,6 +77,9 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
   const { messages, thinking, chatError, sendMessage, profile, addMiloMessage } = useMilo();
   const [unheard, setUnheard] = useState(""); // something Milo said by itself while its voice is off: shown instead
   const lastActivity = useRef(Date.now());
+  const { comfort } = useComfort();
+  const pauseRef = useRef(comfort.listen_pause);
+  pauseRef.current = comfort.listen_pause;
   const [started, setStarted] = useState(false);
   const [listenPhase, setListenPhase] = useState<"idle" | "listening" | "hearing" | "understanding">("idle");
   const [speaking, setSpeaking] = useState(false);
@@ -96,11 +101,11 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
 
   // ---------------------------------------------------------------- settings and what's available
   useEffect(() => {
-    fetch("/api/voice/settings")
+    miloFetch("/api/voice/settings")
       .then((r) => (r.ok ? r.json() : DEFAULTS))
       .then(setSettings)
       .catch(() => {});
-    fetch("/api/voice/status")
+    miloFetch("/api/voice/status")
       .then((r) => (r.ok ? r.json() : null))
       .then((s: VoiceStatus | null) => {
         setStatus(s);
@@ -116,7 +121,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
   const saveSettings = async (change: Partial<VoiceSettings>) => {
     setSettings((s) => ({ ...s, ...change }));
     try {
-      const res = await fetch("/api/voice/settings", {
+      const res = await miloFetch("/api/voice/settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(change),
@@ -151,6 +156,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       try {
         result = await listen({
           waitForSpeechMs: waitMs,
+          endPauseMs: pauseRef.current * 1000,
           onLevel: setLevel,
           onSpeechStart: () => setListenPhase("hearing"),
           onRecorded: () => setListenPhase("understanding"),
@@ -342,6 +348,21 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     const timer = window.setInterval(() => void check(), CHECK_EVERY_MS);
     return () => window.clearInterval(timer);
   }, [started, addMiloMessage]);
+
+  // Just logged in: that press already allowed sound, so start Milo without the extra "Start Milo" screen.
+  const startRef = useRef(start);
+  startRef.current = start;
+  useEffect(() => {
+    let auto = false;
+    try {
+      auto = sessionStorage.getItem("milo.autostart") === "1";
+      sessionStorage.removeItem("milo.autostart");
+    } catch {
+      // fine
+    }
+    if (!auto) return;
+    window.setTimeout(() => startRef.current(), 900); // a moment for the name to load
+  }, []);
 
   const phase: Phase =
     listenPhase !== "idle" ? listenPhase : thinking ? "thinking" : speaking ? "speaking" : "idle";

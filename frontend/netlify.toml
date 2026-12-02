@@ -1,0 +1,25 @@
+# For putting Milo's app online with Netlify (later). Netlify serves the app; the backend runs elsewhere.
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+# Send /api/... to Milo's backend, wherever it runs online. Replace the address, then remove the # signs.
+# [[redirects]]
+#   from = "/api/*"
+#   to = "https://YOUR-BACKEND-ADDRESS/api/:splat"
+#   status = 200
+#   force = true
+
+# The app's own pages (/my-day, /settings ...) all load the app.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
+    Permissions-Policy = "microphone=(self)"

@@ -17,7 +17,7 @@ def out(v: PlanView) -> PlanOut:
     return PlanOut(
         id=v.id, title=v.title, date=v.day.isoformat(), time=v.time, duration_minutes=v.duration_minutes,
         note=v.note, repeat=v.repeat, remind_before=v.remind_before, done=v.done, source=v.source,
-        starts_on=v.starts_on.isoformat(), place=v.place,
+        starts_on=v.starts_on.isoformat(), place=v.place, kind=v.kind, dose=v.dose,
     )
 
 
@@ -60,7 +60,7 @@ def create_plan(body: PlanIn, db: Session = Depends(get_db)):
     try:
         plan, clashes = planner.add_plan(
             db, body.title, _day(body.date), _time(body.time), body.duration_minutes, body.note,
-            body.repeat, body.remind_before, source="added", place=body.place,
+            body.repeat, body.remind_before, source="added", place=body.place, kind=body.kind, dose=body.dose,
         )
     except PlanProblem as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -102,7 +102,7 @@ def reminders_due(db: Session = Depends(get_db)):
     return [
         ReminderOut(
             plan_id=d.plan_id, date=d.day.isoformat(), title=d.title, time=d.time,
-            minutes_until=d.minutes_until, place=d.place, kind=d.kind,
+            minutes_until=d.minutes_until, place=d.place, kind=d.kind, dose=d.dose,
         )
         for d in planner.due_reminders(db)
     ]

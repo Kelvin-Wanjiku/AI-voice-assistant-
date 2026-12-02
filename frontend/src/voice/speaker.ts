@@ -2,6 +2,8 @@
 // while the first sentence plays, the next one is being made.
 // It uses Milo's own voice from the backend (Kokoro). If that isn't available, the browser's voice speaks instead.
 
+import { miloFetch } from "../auth/session";
+
 export interface SpeakOptions {
   voice: string;
   speed: number; // 0.75 – 1.25
@@ -76,7 +78,7 @@ class Speaker {
     }
     this.current = null;
     window.speechSynthesis?.cancel();
-    if (wasSpeaking) void fetch("/api/voice/stop", { method: "POST" }).catch(() => {}); // don't make the rest
+    if (wasSpeaking) void miloFetch("/api/voice/stop", { method: "POST" }).catch(() => {}); // don't make the rest
     this.set(false);
   }
 
@@ -85,7 +87,7 @@ class Speaker {
     this.set(true, text);
     let pieces: string[];
     try {
-      const res = await fetch("/api/voice/prepare", {
+      const res = await miloFetch("/api/voice/prepare", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         // The backend starts making every sentence straight away, so each is ready before the last one ends.
@@ -115,7 +117,7 @@ class Speaker {
 
   private async fetchAudio(piece: string, options: SpeakOptions): Promise<AudioBuffer | null> {
     try {
-      const res = await fetch("/api/voice/speak", {
+      const res = await miloFetch("/api/voice/speak", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: piece, voice: options.voice, speed: options.speed, prepared: true }),

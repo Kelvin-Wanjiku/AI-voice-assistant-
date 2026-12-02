@@ -1,6 +1,7 @@
 // Everything the frontend asks the backend goes through this file.
 
-import type { Headline, Lookup, Memory, MemoryChanges, Plan, PlanInput, Profile, Reminder, Weather, FollowUp, Initiative } from "./types";
+import type { Headline, Lookup, Memory, MemoryChanges, Plan, PlanInput, Profile, Reminder, Weather, CallAction, Contact, FollowUp, Initiative } from "./types";
+import { miloFetch } from "./auth/session";
 
 export type PartStatus = "ok" | "not_configured" | "error";
 
@@ -31,7 +32,7 @@ const BACKEND_DOWN = "Milo's backend isn't answering. Is it running in the other
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`/api${path}`, {
+    res = await miloFetch(`/api${path}`, {
       ...options,
       headers: { "Content-Type": "application/json", ...(options.headers ?? {}) },
     });
@@ -64,6 +65,7 @@ export interface ChatResult {
   memory: MemoryChanges;
   lookups: Lookup[];
   plans_changed: boolean;
+  actions?: CallAction[]; // e.g. a big "Call Sara" button (Phase 9)
 }
 
 export function sendChat(turns: ChatTurn[]): Promise<ChatResult> {
@@ -78,7 +80,7 @@ export function sendChat(turns: ChatTurn[]): Promise<ChatResult> {
 export async function sendChatStream(turns: ChatTurn[], onHolding: (text: string) => void): Promise<ChatResult> {
   let res: Response;
   try {
-    res = await fetch("/api/chat/stream", {
+    res = await miloFetch("/api/chat/stream", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ messages: turns }),
@@ -252,4 +254,21 @@ export async function fetchFollowUps(): Promise<FollowUp[]> {
 
 export async function forgetFollowUp(id: string): Promise<void> {
   await request(`/proactive/follow-ups/${id}`, { method: "DELETE" });
+}
+
+// ---------------------------------------------------------------- contacts (Phase 9)
+export async function fetchContacts(): Promise<Contact[]> {
+  return request<Contact[]>("/contacts");
+}
+
+export async function addContact(c: Omit<Contact, "id">): Promise<Contact> {
+  return request<Contact>("/contacts", { method: "POST", body: JSON.stringify(c) });
+}
+
+export async function changeContact(id: string, c: Omit<Contact, "id">): Promise<Contact> {
+  return request<Contact>(`/contacts/${id}`, { method: "PUT", body: JSON.stringify(c) });
+}
+
+export async function removeContact(id: string): Promise<void> {
+  await request(`/contacts/${id}`, { method: "DELETE" });
 }

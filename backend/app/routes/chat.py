@@ -9,6 +9,7 @@ That way Milo can say "let me check" straight away, and follow up by itself when
 /api/chat does the same in one go, without the holding line (handy for testing in /docs).
 """
 
+import contextvars
 import json
 import logging
 import time
@@ -119,6 +120,12 @@ def start_turn(body: ChatRequest, db: Session) -> Turn:
     system += "\n\nStarting chats yourself: " + proactive.describe_settings(proactive.read_settings(db)) + (
         " If they want this changed, use set_chat_times."
     )
+    from app.routes.account import list_contacts
+
+    contacts = list_contacts(db)
+    system += f"\n\nTheir emergency number: {profile.emergency_number or '112'}. Saved contacts: " + (
+        "; ".join(c.name + (f" ({', '.join(x for x in (c.relation, 'emergency contact' if c.emergency else '') if x)})"
+                                     if c.relation or c.emergency else "") for c in contacts) or "none yet") + "."
     if opened_with:
         system += "\n\nYou started this conversation yourself by saying: \"" + " ".join(opened_with[-2:]) + "\""
     ctx = Context(
@@ -129,8 +136,8 @@ def start_turn(body: ChatRequest, db: Session) -> Turn:
     )
     progress = Progress()
     return Turn(
-        reply_job=_pool.submit(answer, system, history, ctx, progress),
-        keeper_job=_pool.submit(propose_changes, history, [(m.id, m.category, m.text) for m in memories]),
+        reply_job=_pool.submit(contextvars.copy_context().run, answer, system, history, ctx, progress),
+        keeper_job=_pool.submit(contextvars.copy_context().run, propose_changes, history, [(m.id, m.category, m.text) for m in memories]),
         progress=progress,
         memory_enabled=profile.memory_enabled,
     )
@@ -167,7 +174,8 @@ def finish_turn(turn: Turn, db: Session) -> ChatResponse:
         for r in looked_up
     ]
     return ChatResponse(
-        reply=reply, memory=changes, lookups=lookups, plans_changed=any(r.changes_plans for r in looked_up)
+        reply=reply, memory=changes, lookups=lookups, plans_changed=any(r.changes_plans for r in looked_up),
+        actions=[r.action for r in looked_up if r.action],
     )
 
 
