@@ -138,3 +138,55 @@ export function HelpIcon({ size = 28 }: { size?: number }) {
     </svg>
   );
 }
+
+export function SunIcon() {
+  return (
+    <svg {...base}>
+      <circle cx="12" cy="12" r="4.5" />
+      <path d="M12 1.5v2.5M12 20v2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M1.5 12H4M20 12h2.5M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8" />
+    </svg>
+  );
+}
+
+export function BulbIcon() {
+  return (
+    <svg {...base}>
+      <path d="M9 18h6M10 22h4" />
+      <path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z" />
+    </svg>
+  );
+}
+
+export function CloudIcon() {
+  return (
+    <svg {...base}>
+      <path d="M17.5 19H8a5 5 0 1 1 1.2-9.9A6 6 0 0 1 20.6 11 4 4 0 0 1 17.5 19z" />
+    </svg>
+  );
+}
+
+export function RainIcon() {
+  return (
+    <svg {...base}>
+      <path d="M17.5 15H8a5 5 0 1 1 1.2-9.9A6 6 0 0 1 20.6 7 4 4 0 0 1 17.5 15z" />
+      <path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3" />
+    </svg>
+  );
+}
+
+export function SnowIcon() {
+  return (
+    <svg {...base}>
+      <path d="M12 2v20M4.9 6.5l14.2 11M19.1 6.5L4.9 17.5" />
+    </svg>
+  );
+}
+
+/** A weather icon that matches the description ("light rain", "snow", "overcast", "clear sky"). */
+export function WeatherIcon({ description }: { description: string }) {
+  const d = description.toLowerCase();
+  if (/snow|sleet/.test(d)) return <SnowIcon />;
+  if (/rain|drizzle|shower|thunder/.test(d)) return <RainIcon />;
+  if (/cloud|overcast|fog|mist/.test(d)) return <CloudIcon />;
+  return <SunIcon />;
+}

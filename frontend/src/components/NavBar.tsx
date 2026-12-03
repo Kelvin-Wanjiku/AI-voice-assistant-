@@ -1,5 +1,7 @@
-import { NavLink } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
+import { useMilo } from "../data/MiloDataContext";
 import { ChatIcon, DayIcon, GearIcon, HomeIcon } from "./Icons";
+import Logo from "./Logo";
 
 const LINKS = [
   { to: "/", label: "Home", Icon: HomeIcon },
@@ -9,9 +11,13 @@ const LINKS = [
 ];
 
 export default function NavBar() {
+  const { profile } = useMilo();
+  const initial = (profile.name || "?").trim().charAt(0).toUpperCase();
   return (
     <nav className="nav" aria-label="Main">
-      <span className="nav__brand">Milo</span>
+      <Link to="/" className="nav__brand" aria-label="Milo, home">
+        <Logo />
+      </Link>
       <ul className="nav__list">
         {LINKS.map(({ to, label, Icon }) => (
           <li key={to}>
@@ -23,6 +29,9 @@ export default function NavBar() {
           </li>
         ))}
       </ul>
+      <Link to="/settings/account" className="avatar" aria-label="Your account">
+        {initial}
+      </Link>
     </nav>
   );
 }

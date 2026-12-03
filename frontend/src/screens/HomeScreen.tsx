@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { fetchNews, fetchUpcoming, fetchWeather } from "../api";
 import HelpPanel from "../components/HelpPanel";
-import { PillIcon } from "../components/Icons";
+import { BellIcon, DayIcon, HeartIcon, PillIcon, SunIcon } from "../components/Icons";
+import { useVoice } from "../voice/VoiceContext";
 import TalkButton from "../components/TalkButton";
 import { useMilo } from "../data/MiloDataContext";
 import type { Headline, Plan, Weather } from "../types";
@@ -11,7 +12,14 @@ import { dayLabel, displayTime, greeting, longDate } from "../utils/time";
 type Load<T> = { state: "loading" } | { state: "ready"; data: T } | { state: "error"; message: string };
 
 export default function HomeScreen() {
-  const { profile, memories, plansVersion } = useMilo();
+  const { profile, memories, plansVersion, sendMessage } = useMilo();
+  const { settings } = useVoice();
+  const navigate = useNavigate();
+  // A quick tile asks Milo something; the answer is spoken (or shown in Chat if Milo's voice is off).
+  const ask = (question: string) => {
+    sendMessage(question);
+    if (!settings.voice_on) navigate("/chat");
+  };
   const [coming, setComing] = useState<Load<Plan[]>>({ state: "loading" });
   const [weather, setWeather] = useState<Load<Weather>>({ state: "loading" });
   const [news, setNews] = useState<Load<Headline[]>>({ state: "loading" });
@@ -57,18 +65,64 @@ export default function HomeScreen() {
 
   return (
     <>
-      <h1 className="screen__title" tabIndex={-1}>
-        {greeting()}
-        {profile.name ? `, ${profile.name}` : ""}.
-      </h1>
-      <p className="screen__lead">{longDate()}</p>
+      <section className="hero">
+        <div className="hero__text">
+          <h1 className="hero__title" tabIndex={-1}>
+            {greeting()}
+            {profile.name ? "," : "."}
+            {profile.name && (
+              <>
+                <br />
+                <span className="hero__name">{profile.name}.</span>
+              </>
+            )}
+          </h1>
+          <p className="hero__lead">Your voice assistant, always here.</p>
+          <p className="hero__date">{longDate()}</p>
+          {/* The main action: press and talk. */}
+          <TalkButton big />
+        </div>
+        <div className="hero__art" aria-hidden="true">
+          <svg viewBox="0 0 320 240" className="hero__waves">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <circle key={i} cx="200" cy="120" r={40 + i * 26} fill="none" stroke="currentColor" strokeOpacity={0.5 - i * 0.09} strokeWidth="2" />
+            ))}
+            {[18, 40, 66, 44, 74, 50, 30, 56, 22].map((h, i) => (
+              <rect key={i} x={146 + i * 12} y={120 - h / 2} width="7" height={h} rx="3.5" fill="currentColor" opacity="0.9" />
+            ))}
+          </svg>
+          <p className="hero__bubble">How can I help you today?</p>
+        </div>
+      </section>
 
-      {/* The main action: press and talk. */}
-      <TalkButton big />
+      {/* Quick things to do with one press */}
+      <ul className="tiles" aria-label="Quick things to do">
+        <li>
+          <button className="tile" onClick={() => ask("What's the weather like today?")}>
+            <SunIcon /> <span>Check the weather</span>
+          </button>
+        </li>
+        <li>
+          <Link className="tile" to="/my-day">
+            <DayIcon /> <span>My day</span>
+          </Link>
+        </li>
+        <li>
+          <Link className="tile" to="/my-day">
+            <BellIcon /> <span>Reminders</span>
+          </Link>
+        </li>
+        <li>
+          <button className="tile" onClick={() => ask("Could you give me one gentle tip for staying well today?")}>
+            <HeartIcon /> <span>Health tips</span>
+          </button>
+        </li>
+      </ul>
 
       {/* Get help, and one-press calls to family */}
       <HelpPanel />
 
+      <div className="cards">
       <section className="panel" aria-labelledby="weather-heading" aria-live="polite">
         <h2 id="weather-heading" className="panel__title">
           {weather.state === "ready" ? `Weather in ${weather.data.place}` : "Weather"}
@@ -140,6 +194,12 @@ export default function HomeScreen() {
           </ul>
         )}
         <Link to="/chat" className="text-link">Ask Milo about the news</Link>
+      </section>
+      </div>
+
+      <section className="band" aria-label="About Milo">
+        <h2>A simpler, kinder way to stay connected.</h2>
+        <p>Milo helps you with everyday tasks, answers your questions, and keeps you company.</p>
       </section>
     </>
   );

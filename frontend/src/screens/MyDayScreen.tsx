@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import * as api from "../api";
-import { PillIcon } from "../components/Icons";
+import { BulbIcon, DayIcon, PillIcon, WeatherIcon } from "../components/Icons";
 import PlanForm from "../components/PlanForm";
 import { useMilo } from "../data/MiloDataContext";
-import type { Plan, PlanInput } from "../types";
+import type { Plan, PlanInput, Weather } from "../types";
 import { addDays, dayLabel, displayTime, isoDate, longDate, fromIso, reminderLabel, repeatLabel } from "../utils/time";
 
 type Editing = { kind: "new" } | { kind: "change"; plan: Plan } | null;
@@ -16,6 +16,10 @@ function clashText(clashes: Plan[]): string {
 export default function MyDayScreen() {
   const { plansVersion, plansChanged, profile } = useMilo();
   const [day, setDay] = useState(isoDate());
+  const [weather, setWeather] = useState<Weather | null>(null);
+  useEffect(() => {
+    if (profile.town) api.fetchWeather().then(setWeather).catch(() => setWeather(null));
+  }, [profile.town]);
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<Editing>(null);
@@ -123,16 +127,30 @@ export default function MyDayScreen() {
   return (
     <>
       <h1 className="screen__title" tabIndex={-1}>My day</h1>
+      <p className="screen__lead">Here's what's happening{day === today ? " today" : ""}.</p>
 
+      <div className="myday">
+      <div className="myday__main">
+      <div className="card day-card">
+      <span className="day-card__icon" aria-hidden="true"><DayIcon /></span>
+      <p className="day-heading" aria-live="polite">
+        <strong>{dayLabel(day)}</strong>
+        {dayLabel(day) !== longDate(fromIso(day)) && <span> · {longDate(fromIso(day))}</span>}
+      </p>
+      {day === today && weather && (
+        <span className="day-card__weather">
+          <WeatherIcon description={weather.description} /> {weather.temperature}° <span>{weather.description}</span>
+        </span>
+      )}
+      </div>
+
+      <div className="card plans-card">
+      <h2 className="plans-card__title">{day === today ? "Today's plan" : "Plans"}</h2>
       <nav className="day-nav" aria-label="Choose a day">
         <button className="button button--quiet" onClick={() => goTo(addDays(day, -1))}>‹ Day before</button>
         {day !== today && <button className="button button--quiet" onClick={() => goTo(today)}>Today</button>}
         <button className="button button--quiet" onClick={() => goTo(addDays(day, 1))}>Day after ›</button>
       </nav>
-      <p className="day-heading" aria-live="polite">
-        <strong>{dayLabel(day)}</strong>
-        {dayLabel(day) !== longDate(fromIso(day)) && <span> · {longDate(fromIso(day))}</span>}
-      </p>
 
       {message && <p className="undo" role="status">{message}</p>}
       {removed && (
@@ -200,6 +218,48 @@ export default function MyDayScreen() {
       ) : (
         <button className="button" onClick={() => { setEditing({ kind: "new" }); setMessage(""); }}>Add to my day</button>
       )}
+      </div>
+      </div>
+
+      <aside className="myday__side" aria-label="Weather and a tip">
+        {weather && (
+          <section className="card weather-card" aria-labelledby="myday-weather">
+            <h2 id="myday-weather" className="card__label">Weather</h2>
+            <p className="weather-card__now">
+              <WeatherIcon description={weather.description} /> <span className="weather-card__temp">{weather.temperature}°</span>
+            </p>
+            <p className="weather-card__what">{weather.description}</p>
+            <p className="weather-card__range">High {weather.high}° · Low {weather.low}°</p>
+          </section>
+        )}
+        <section className="card tip-card" aria-labelledby="myday-tip">
+          <span className="tip-card__icon" aria-hidden="true"><BulbIcon /></span>
+          <div>
+            <h2 id="myday-tip" className="card__label">Tip for you</h2>
+            <p>{tipOfTheDay()}</p>
+          </div>
+        </section>
+      </aside>
+      </div>
     </>
   );
+}
+
+// Gentle everyday tips, one a day.
+const TIPS = [
+  "Drink water regularly, even when you're not thirsty.",
+  "A short walk, even indoors, keeps you steady on your feet.",
+  "Stand up and stretch gently every hour or so.",
+  "Ring a friend or someone in the family for a chat.",
+  "Open the curtains early: daylight helps you sleep well at night.",
+  "Keep paths and stairs well lit to avoid trips.",
+  "Have some fruit or vegetables with every meal.",
+  "Going to bed at the same time each night helps you sleep better.",
+  "Put on some music you love and enjoy it for a while.",
+  "Keep your phone and glasses in the same place, so they're easy to find.",
+];
+
+function tipOfTheDay(): string {
+  const day = Math.floor(Date.now() / 86_400_000);
+  return TIPS[day % TIPS.length];
 }

@@ -1,6 +1,7 @@
 // The first screen: log in, or create an account. Big, simple, two tabs.
 
 import { useEffect, useState, type FormEvent } from "react";
+import Logo from "../components/Logo";
 import { speaker } from "../voice/speaker";
 import { miloFetch, saveLogin, type Login } from "./session";
 
@@ -63,7 +64,7 @@ export default function LoginScreen({ onLoggedIn }: { onLoggedIn: (login: Login)
   return (
     <main className="login">
       <div className="login__card">
-        <p className="login__brand">Milo</p>
+        <p className="login__brand"><Logo /></p>
         <h1 className="login__title">{tab === "login" ? "Welcome back" : "Welcome to Milo"}</h1>
         <p className="login__lead">
           {tab === "login" ? "Log in to carry on where you left off." : "Make your own account. Your chats and plans stay private to you."}

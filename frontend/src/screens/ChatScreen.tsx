@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useMilo } from "../data/MiloDataContext";
+import TalkButton from "../components/TalkButton";
 import type { MemoryNote } from "../types";
+
+const SUGGESTIONS = ["What's the weather?", "What's on today?", "Remind me to call Anna at 5", "Tell me some good news"];
 
 const NOTE_LABEL: Record<MemoryNote["kind"], string> = {
   added: "Remembered",
@@ -41,6 +44,23 @@ export default function ChatScreen() {
   return (
     <>
       <h1 className="screen__title" tabIndex={-1}>Chat with Milo</h1>
+      <p className="screen__lead">Just speak naturally.</p>
+
+      <section className="stage" aria-label="Talk to Milo">
+        <TalkButton round />
+        <div className="suggest">
+          <p className="suggest__title">You can say things like:</p>
+          <ul className="suggest__list">
+            {SUGGESTIONS.map((s) => (
+              <li key={s}>
+                <button className="chip" onClick={() => !thinking && sendMessage(s)} disabled={thinking}>
+                  “{s}”
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
 
       <section className="chat" aria-label="Conversation" aria-live="polite">
         {messages.map((m) => (

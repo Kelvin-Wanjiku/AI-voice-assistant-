@@ -3,7 +3,6 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import NavBar from "./components/NavBar";
 import MiloSays from "./components/MiloSays";
 import ReminderBanner from "./components/ReminderBanner";
-import StartMilo from "./components/StartMilo";
 import TalkButton from "./components/TalkButton";
 import SettingsScreen from "./screens/SettingsScreen";
 import CallCard from "./components/CallCard";
@@ -52,9 +51,8 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
-      {/* Home has its own big talk button; every other screen gets one at the bottom */}
-      {pathname !== "/" && <TalkButton />}
-      <StartMilo />
+      {/* Home and Chat have their own big talk buttons; every other screen gets one at the bottom */}
+      {pathname !== "/" && pathname !== "/chat" && <TalkButton />}
     </div>
   );
 }

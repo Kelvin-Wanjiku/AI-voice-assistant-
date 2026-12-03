@@ -289,31 +289,24 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     });
   }, [profile.name]);
 
+  // Milo opens quietly: no spoken welcome. Browsers only allow sound after the person has pressed
+  // something on the page, so the first press or key anywhere switches sound on (silently).
   const start = useCallback(() => {
     speaker.unlock();
     setStarted(true);
     lastActivity.current = Date.now();
-    const today = new Date().toDateString();
-    let greetedToday = false;
-    try {
-      greetedToday = localStorage.getItem("milo.greeted") === today;
-      localStorage.setItem("milo.greeted", today);
-    } catch {
-      // private window: greet anyway
-    }
-    const name = profile.name ? `, ${profile.name}` : "";
-    const greet = () =>
-      void say(
-        greetedToday
-          ? `Hello again${name}.`
-          : `Hello${name}! I'm here whenever you'd like a chat. Just press the big button and talk to me.`,
-      );
-    // If it's time for the morning check-in (or something else Milo wanted to say), that's the greeting.
-    api
-      .whatToSay(0)
-      .then((found) => (found.kind ? addMiloMessage(found.text, "greeting") : greet()))
-      .catch(greet);
-  }, [profile.name, say, addMiloMessage]);
+  }, []);
+
+  useEffect(() => {
+    if (started) return;
+    const first = () => start();
+    window.addEventListener("pointerdown", first, { once: true });
+    window.addEventListener("keydown", first, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", first);
+      window.removeEventListener("keydown", first);
+    };
+  }, [started, start]);
 
   // ---------------------------------------------------------------- Milo speaking up by itself
   // Notice when the person is around (any click, key or message), so Milo knows how long it's been quiet.
@@ -334,7 +327,6 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
   const quietRef = useRef(quiet);
   quietRef.current = quiet && listenPhase === "idle";
   useEffect(() => {
-    if (!started) return;
     const check = async () => {
       // Not while talking, listening or thinking, and not over a reminder that's showing.
       if (!quietRef.current || document.querySelector(".reminder") || document.hidden) return;
@@ -347,22 +339,19 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     };
     const timer = window.setInterval(() => void check(), CHECK_EVERY_MS);
     return () => window.clearInterval(timer);
-  }, [started, addMiloMessage]);
+  }, [addMiloMessage]);
 
-  // Just logged in: that press already allowed sound, so start Milo without the extra "Start Milo" screen.
-  const startRef = useRef(start);
-  startRef.current = start;
+  // Just logged in: that press already allowed sound.
   useEffect(() => {
-    let auto = false;
     try {
-      auto = sessionStorage.getItem("milo.autostart") === "1";
-      sessionStorage.removeItem("milo.autostart");
+      if (sessionStorage.getItem("milo.autostart") === "1") {
+        sessionStorage.removeItem("milo.autostart");
+        start();
+      }
     } catch {
       // fine
     }
-    if (!auto) return;
-    window.setTimeout(() => startRef.current(), 900); // a moment for the name to load
-  }, []);
+  }, [start]);
 
   const phase: Phase =
     listenPhase !== "idle" ? listenPhase : thinking ? "thinking" : speaking ? "speaking" : "idle";

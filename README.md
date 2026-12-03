@@ -132,12 +132,14 @@ Milo is a voice assistant first: most people will only talk and listen.
 - **The conversation** (`frontend/src/voice/`): press the button and talk; Milo answers out loud and then
   listens for 7 seconds in case you reply. Tap while Milo talks to stop it. Hold-on lines and reminders are
   spoken too; answer a reminder with "okay", "later" or "done" (for plans with no time: "yes" to get a suggestion).
-- Browsers only allow sound after a click, so Milo opens with a "Start Milo" button.
+- Milo opens quietly: no welcome speech. Browsers only allow sound after a press, so sound switches on
+  by itself at your first press or key (usually "Talk to Milo").
 - Privacy: the recording is sent to Groq to be turned into words. Check Groq's data policy before real users.
 
 ## Milo starting conversations (Phase 8)
 
-- `backend/app/proactive.py` decides, every minute while Milo is open and quiet, whether there's something to say:
+- `backend/app/proactive.py` decides, every minute while Milo is open and quiet (the first check is one
+  minute after opening, so Milo never talks the moment you open it), whether there's something to say:
   1. a weather warning, 30 minutes to 3 hours before an outing (a plan with a place, or a word like walk, match,
      doctor), if the forecast says ice, snow, heavy rain, storms, strong wind or great heat;
   2. the morning check-in (default 09:00): greeting, how did you sleep, the weather, today's plans, a good time for
@@ -171,7 +173,11 @@ Milo is a voice assistant first: most people will only talk and listen.
   Answer by voice: "taken", "later", "skip it". Milo never advises on doses.
 - **Contacts and help**: one-press call buttons on Home, a "Get help" button (emergency number and
   emergency contacts), and "Milo, call my daughter" shows a big call button. Milo never phones by itself.
-- **Look**: deep navy, turquoise, mint and warm cream; large bold text; every colour pair passes WCAG AA.
+- **Look** (Phase 9b, from the design sheet): a deep navy-teal background with glassy panels and bright mint;
+  the sound-wave logo; Home with "Good afternoon, *name*.", a big mint "Talk to Milo" button, four quick tiles
+  (weather, My day, Reminders, Health tips) and a cream band; Chat with a big round microphone and suggestion
+  chips; My day with a weather card and a "Tip for you"; Settings with a side menu and the chosen section beside it.
+  Phones get a bottom menu. Large bold text; every colour pair passes WCAG AA; "Extra contrast" still works.
 - **Safety** (`backend/app/safety.py`): browser safety headers; a fair-use limit per account on AI replies,
   speech and listening (so nobody can use up your free AI allowance); login attempts limited per place;
   CORS only for the laptop app and the phone app (add your website in `FRONTEND_ORIGIN` when online).

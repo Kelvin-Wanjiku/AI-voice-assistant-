@@ -16,7 +16,8 @@ const LABELS: Record<Phase, { main: string; hint: string }> = {
   speaking: { main: "Milo is talking", hint: "Tap to stop and talk" },
 };
 
-export default function TalkButton({ big = false }: { big?: boolean }) {
+// big: the pill on Home. round: the large circle on Chat. Neither: the floating one on other screens.
+export default function TalkButton({ big = false, round = false }: { big?: boolean; round?: boolean }) {
   const { phase, level, heard, saying, notice, talk, stopTalking } = useVoice();
   const label = LABELS[phase];
   const { comfort } = useComfort();
@@ -37,7 +38,14 @@ export default function TalkButton({ big = false }: { big?: boolean }) {
         : null;
 
   return (
-    <div className={`voice ${big ? "voice--big" : "voice--dock"} voice--${phase}`}>
+    <div className={`voice ${round ? "voice--round" : big ? "voice--big" : "voice--dock"} voice--${phase}`}>
+      {round && (phase === "listening" || phase === "hearing") && (
+        <span className="voice__wave" aria-hidden="true">
+          {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+            <span key={i} style={{ ["--i" as string]: String(i) }} />
+          ))}
+        </span>
+      )}
       {(caption || notice) && (
         <div className="voice__caption" aria-live="polite">
           {caption && (
@@ -57,10 +65,10 @@ export default function TalkButton({ big = false }: { big?: boolean }) {
       >
         <span className="voice__circle" aria-hidden="true">
           <span className="voice__ring" />
-          <MicIcon size={big ? 52 : 36} />
+          <MicIcon size={round ? 64 : big ? 40 : 36} />
         </span>
         <span className="voice__label">
-          <span className="voice__main">{label.main}</span>
+          <span className="voice__main">{round && phase === "idle" ? "Tap to talk to Milo" : label.main}</span>
           {label.hint && <span className="voice__hint">{label.hint}</span>}
         </span>
       </button>
